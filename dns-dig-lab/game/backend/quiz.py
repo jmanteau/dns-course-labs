@@ -9,6 +9,10 @@ The questions live in secret/quiz.json, apart from the missions (questions.json)
 Types: mcq (one option), multi (tick all that apply, answer is a list), static (short text), open (free text,
 not graded, shown with upvotes) and poll (one option, no right answer).
 
+A static question with a `check` (the same object as a live mission part, e.g. {"kind": "mx_primary",
+"name": "microsoft.com"}) is graded against a live DNS lookup instead of patterns, so the answer never goes stale.
+The exam (exam.py) uses the same question format and grading.
+
 A multi answer earns partial credit: (right ticks - wrong ticks) / number of right options, never below 0.
 So 4 of 6 right options plus 1 wrong one score half the points, and ticking every option scores nothing.
 
@@ -83,25 +87,27 @@ def clean(q, value):
     return text[:OPEN_MAX]
 
 
-def grade(q, value):
-    """True or False for graded types, None for open and poll."""
+def grade(q, value, cache=None):
+    """True or False for graded types, None for open and poll. A live check may raise checkers.CheckError."""
     if q["type"] == "multi":
         return sorted(value) == sorted(q["answer"])
     if q["type"] == "mcq":
         return checkers.grade({"type": "mcq", "answer": q["answer"]}, value)
+    if q["type"] == "static" and q.get("check"):
+        return checkers.grade({"type": "live", "check": q["check"]}, value, cache)
     if q["type"] == "static":
         by_pattern = bool(q.get("patterns")) and checkers.grade({"type": "static", "patterns": q["patterns"]}, value)
         return by_pattern or any(close_enough(value, phrase) for phrase in q.get("accept", []))
     return None
 
 
-def credit(q, value):
+def credit(q, value, cache=None):
     """Share of the points an answer earns, from 0 to 1: partial for multi, all or nothing otherwise."""
     if q["type"] == "multi":
         right = set(q["answer"])
         hits, wrong = len(right & set(value)), len(set(value) - right)
         return max(0, hits - wrong) / len(right)
-    return 1 if grade(q, value) else 0
+    return 1 if grade(q, value, cache) else 0
 
 
 def normalise(text):
@@ -175,7 +181,13 @@ def check(spec):
         if q["type"] == "multi" and not (isinstance(q.get("answer"), list) and q["answer"]
                                          and all(isinstance(a, int) and 0 <= a < n for a in q["answer"])):
             errors.append(f"{qid}: answer must be a list of option indexes")
-        if q["type"] == "static":
+        if "points" in q and not (isinstance(q["points"], (int, float)) and not isinstance(q["points"], bool)
+                                  and q["points"] > 0):
+            errors.append(f"{qid}: points must be a positive number")
+        if q["type"] == "static" and q.get("check"):
+            if q["check"].get("kind") not in checkers.KINDS:
+                errors.append(f"{qid}: unknown check kind {q['check'].get('kind')!r}")
+        elif q["type"] == "static":
             if not q.get("patterns") and not q.get("accept"):
                 errors.append(f"{qid}: needs patterns or accept phrases")
             if any(not isinstance(a, str) or not normalise(a) for a in q.get("accept", [])):

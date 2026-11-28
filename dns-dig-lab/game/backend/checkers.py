@@ -162,16 +162,19 @@ def _chain_len(check):
 
 
 def _auth_ttl(check):
-    """TTL returned by an authoritative server of the zone (not the decreasing cached TTL)."""
-    zone, rtype = check["name"], check.get("type", "NS")
-    ns = sorted(rdata_values(query(zone, "NS"), "NS"))
+    """TTL returned by an authoritative server of the zone (not the decreasing cached TTL).
+    `zone` names the zone when `name` is a host inside it (w3.airbus.com in airbus.com)."""
+    name, rtype = check["name"], check.get("type", "NS")
+    ns = sorted(rdata_values(query(check.get("zone", name), "NS"), "NS"))
     if not ns:
         raise CheckError("no NS")
     addr = sorted(rdata_values(query(ns[0], "A"), "A"))
     if not addr:
         raise CheckError("no address for authoritative server")
-    resp = query(zone, rtype, server=addr[0], recurse=False)
+    resp = query(name, rtype, server=addr[0], recurse=False)
     ttls = {rrset.ttl for rrset in resp.answer if rrset.rdtype == dns.rdatatype.from_text(rtype)}
+    # a host that is a CNAME: its own record is the entry the question asks about
+    ttls = ttls or {rrset.ttl for rrset in resp.answer if rrset.name == dns.name.from_text(name)}
     if not ttls:
         raise CheckError("authoritative server returned no answer")
     return {"num": max(ttls), "tol": 0}

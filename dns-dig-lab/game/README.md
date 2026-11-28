@@ -13,6 +13,7 @@ The game runs at **https://dns.jmanteau.fr**. Below, `<GameUrl>` stands for that
 - [Run a class](#run-a-class)
 - [Run the class from the admin page](#run-the-class-from-the-admin-page)
 - [Run the live quiz](#run-the-live-quiz)
+- [Run the graded evaluation](#run-the-graded-evaluation)
 - [How screens stay in sync](#how-screens-stay-in-sync)
 - [Keep the answers private](#keep-the-answers-private)
 - [Try it on your computer](#try-it-on-your-computer)
@@ -26,7 +27,7 @@ The game runs at **https://dns.jmanteau.fr**. Below, `<GameUrl>` stands for that
 
 ## How the game works
 
-**Joining.** Players join with a class code and a nickname, without an account.
+**Joining.** Players join with a class code and a nickname, without an account. They can also set a PIN (4 to 32 characters): with the same nickname and PIN they get their account and points back later, on any device, for the dig lab and the quiz alike. Without a PIN, a nickname cannot be reused once taken. Five wrong PINs in a minute block the nickname for a minute.
 
 **Three stages:**
 
@@ -40,7 +41,7 @@ The game runs at **https://dns.jmanteau.fr**. Below, `<GameUrl>` stands for that
 
 - Data questions are graded with a live DNS lookup, so the answers never go stale.
 - Hints cost part of the points, cumulatively. Warm-up and main missions: 25%, then 50%. Advanced missions have 3 hints: 15%, 35%, then 60% for the last one, which gives the full command. A wrong multiple-choice guess costs 25%.
-- The first player to clear a mission gets +50, the second +25, the third +10. The warm-up gives no such bonus.
+- Speed pays: the first ten players to clear a mission get a bonus of +50, +40, +30, +25, +20, +15, +10, then +5 for 8th to 10th place. The board shows the top 3 as first bloods. The warm-up gives no such bonus.
 - Advanced points go to a **separate leaderboard**, shown beside the main one, so the main ranking stays fair.
 
 **Explanations.** The explanations (the old correction) unlock for a player who has cleared every part of a stage, or for everyone when you close the session. Main and advanced explanations unlock separately.
@@ -112,10 +113,28 @@ You drive everything from the admin page, on your own laptop: `<GameUrl>/admin.h
 |---|---|---|
 | **Dig lab** | the warm-up, the missions and the dig console | students see "Waiting for your teacher"; the board shows "Dig lab paused" |
 | **Advanced missions** | the advanced stage, for students who solved 80% of the missions | the advanced section reads "your teacher opens them" |
+| **Advanced for everyone** (off by default) | opens the advanced stage to every student, without the 80% rule | the 80% rule applies |
 
 Progress and scores are kept while an activity is off, and a switch reaches students within 3 seconds. A new session runs both. From the terminal: `make lab-on`, `make lab-off`, `make advanced-on`, `make advanced-off` (with `CODE=CLASS-A`).
 
 **Session:** the same page closes the session (which unlocks every explanation) or reopens it.
+
+**Students:** one row per student, with lab score, parts solved, advanced and quiz scores, and 🔑 when they set a PIN.
+- **Unlock advanced** opens the advanced stage for that student only, whatever their progress (for example, a student who had to restart under a new nickname). **Lock advanced** undoes it.
+- **Set PIN** gives the student a PIN you choose: tell it to them, they rejoin with their nickname and that PIN. Use it for a student who lost their tab and set no PIN.
+- **✕** removes the student, with their quiz answers and first bloods (the other ranks do not move). The nickname is free again.
+
+**Lab progress:** per question, how many students cleared it; open a row for the names of those who solved each part.
+
+**Export and reset:** **CSV** downloads one row per student (scores, first-blood bonus, hints used, then the points of each part); **JSON** downloads everything, quiz answers included. **Reset** starts over, after a confirmation, and downloads both exports first unless you untick *export first*:
+
+| Reset | Removes | Keeps |
+|---|---|---|
+| the lab | scores, solved parts, hints, first bloods, advanced unlocks | students, PINs, quiz scores |
+| the quiz | quiz answers and quiz scores; closes the live question | students, lab progress |
+| everything | every student, answer and first blood | the session (name, status, switches) |
+
+From the terminal: `python admin.py dump CLASS-A > class-a.json` and `python admin.py reset CLASS-A lab|quiz|all`.
 
 ## Run the live quiz
 
@@ -142,6 +161,22 @@ The quiz replaces PollEverywhere. You put one question at a time on every studen
 To drive it from the terminal instead, use the targets with `LOCAL=1`, for example `make quiz-open LOCAL=1 CODE=DEV Q=r1q01` or `make lab-off LOCAL=1 CODE=DEV`.
 
 The same works with `make sim-dev` (the game against the local simulation), then `make quiz-bots` in a second terminal.
+
+## Run the graded evaluation
+
+The DNS evaluation (in French) is in the private `secret/exam.json`: 32 questions, 30 points for the course and 20 for the labs, about one hour. Students answer on their own, at their own pace, in the same page as the missions. The format is in the docstring of `backend/exam.py`, and `make exam-check` validates it.
+
+- **No feedback.** An answer is saved, never graded on screen, and a student can change it until you switch the exam off: only the last one counts. Students see no score, hint or explanation.
+- **Exam only.** While the exam runs, the missions, their debrief and the score are hidden. The dig console stays open to everyone, even those who have not done the warm-up, because the lab questions are answered with dig.
+- **Graded at export.** The marks are computed when you download them: the answer key, the partial credit of "tick all that apply", and a live DNS lookup for the lab questions (those with a `check`), so a changed IP or MX never makes a correction wrong. The CSV has one row per student: each question's answer and mark (its credit × its `points`), then the total of each `section` (`cours` /30, `tp` /20). The 2 open questions have an empty mark: mark them by hand, with the marking scheme in their `explain`. A `?` means the DNS lookup failed: download the marks again.
+
+To run it:
+
+1. The day before, run `.venv/bin/python -m pytest -m live`: it checks that every DNS target of the lab questions still answers.
+2. Create the session and ask students to join with their student number as nickname (2 to 16 letters, digits, `-` or `_`), and a PIN so they can come back if their page closes.
+3. Switch **Exam** on in the admin page (or `make exam-on CODE=CLASS-A`): every student's page shows the questions.
+4. At the end, switch it off (`make exam-off CODE=CLASS-A`): answers can no longer change.
+5. Download the marks with **Exam marks (CSV)** in the admin page, or `make exam-marks CODE=CLASS-A` (writes `marks-CLASS-A.csv`), then mark the open questions in the spreadsheet.
 
 ## How screens stay in sync
 

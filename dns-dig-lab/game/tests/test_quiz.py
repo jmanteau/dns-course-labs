@@ -42,6 +42,23 @@ def test_open_answer_reveal_close(session):
     assert admin("close")[0] == 200 and board()[1]["live"] is None
 
 
+
+def test_presenter_sees_answers_live(session):
+    """With the admin token the board shows the answer, the counts and who answered before the reveal."""
+    alice, bob = join("alice"), join("bob")
+    admin("open", qid="k1")
+    call("POST", "/quiz/answer", {"qid": "k1", "value": 1}, bob)
+    call("POST", "/quiz/answer", {"qid": "k1", "value": 0}, alice)
+    live = board(admin="adm")[1]["live"]
+    assert live["phase"] == "open" and live["question"]["answer"] == 0 and live["counts"] == [1, 1]
+    assert [(p["nick"], p["correct"]) for p in live["players"]] == [("bob", False), ("alice", True)]
+    assert live["players"][0]["points"] == 0 and live["players"][1]["points"] >= 100
+    projector = board()[1]["live"]
+    assert "players" not in projector and "counts" not in projector and "answer" not in projector["question"]
+    admin("reveal")
+    assert "players" not in board()[1]["live"]  # names stay on the presenter's screen
+
+
 def test_scores_are_added_at_reveal_on_their_own_board(session):
     alice = join("alice")
     admin("open", qid="k1")
@@ -180,3 +197,11 @@ def test_check_needs_patterns_or_accept():
     assert "s: needs patterns or accept phrases" in quiz.check(spec)
     spec["questions"][0]["accept"] = ["  "]
     assert "s: accept phrases must be non-empty text" in quiz.check(spec)
+
+
+def test_live_quiz_question_needs_a_known_check():
+    spec = {"rounds": [{"id": 1, "title": "R"}], "questions": [
+        {"id": "a", "round": 1, "type": "static", "text": "t", "check": {"kind": "rrset", "name": "x", "type": "A"}},
+        {"id": "b", "round": 1, "type": "static", "text": "t", "check": {"kind": "nope"}},
+        {"id": "c", "round": 1, "type": "mcq", "text": "t", "options": ["x", "y"], "answer": 0, "points": 0}]}
+    assert quiz.check(spec) == ["b: unknown check kind 'nope'", "c: points must be a positive number"]

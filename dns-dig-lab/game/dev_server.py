@@ -75,7 +75,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         url = urlsplit(self.path)
-        if url.path in ("/state", "/leaderboard", "/explanations", "/quiz", "/quiz/board"):
+        if url.path in ("/state", "/leaderboard", "/explanations", "/quiz", "/quiz/board", "/exam") or url.path.startswith("/admin/"):
             return self._api("GET")
         if url.path == "/_debug":
             return self._send(200, VIEWER.encode(), "text/html")

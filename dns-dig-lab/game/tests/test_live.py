@@ -13,7 +13,12 @@ pytestmark = pytest.mark.live
 def live_parts():
     with open(SECRET, encoding="utf-8") as fh:
         data = json.load(fh)
-    return [(f"{q['id']}{p['id']}", p) for q in data["questions"] for p in q["parts"] if p["type"] == "live"]
+    parts = [(f"{q['id']}{p['id']}", p) for q in data["questions"] for p in q["parts"] if p["type"] == "live"]
+    exam = os.path.join(os.path.dirname(SECRET), "exam.json")
+    if os.path.isfile(exam):
+        with open(exam, encoding="utf-8") as fh:  # the exam's lab questions are graded against the DNS too
+            parts += [(q["id"], q) for q in json.load(fh)["questions"] if q.get("check")]
+    return parts
 
 
 @pytest.mark.parametrize("pid,part", live_parts(), ids=lambda v: v if isinstance(v, str) else "")

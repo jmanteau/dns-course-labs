@@ -4,7 +4,9 @@ const params = new URLSearchParams(location.search);
 const session = params.get("session");
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const md = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+// a tiny Markdown: `code`, **bold** and [text](https://link), on already escaped text
+const md = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+  .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>').replace(/\n/g, "<br>");
 let last = {};
 let lastAdv = {};
 let lastQuiz = {};
@@ -12,9 +14,12 @@ let quiz = null;      // the latest /quiz/board answer
 let ranking = null;   // the latest /leaderboard answer, for the side column during a question
 let clock = 0;        // server time minus local time
 
-// One ranking: the top 15, a progress bar per player (when there is a total), a flash when a score changes.
+const MAX_ROWS = 40;  // per ranking: past this the projector gets unreadable
+const DENSE = 12;     // more players than this: slimmer rows
+
+// One ranking: the top 40, a progress bar per player (when there is a total), a flash when a score changes.
 function rowsHtml(players, total, before) {
-  return players.slice(0, 15).map((p, i) => {
+  return players.slice(0, MAX_ROWS).map((p, i) => {
     const changed = before[p.nick] !== undefined && before[p.nick] !== p.score;
     const bar = total ? `<span class="bar"><i style="width:${(100 * p.solved) / total}%"></i></span>` : "";
     return `<div class="lrow ${changed ? "flash" : ""}"><span class="rank">#${i + 1}</span>
@@ -53,12 +58,18 @@ async function boards() {
   const panels = 1 + (adv.length ? 1 : 0) + (qz.length ? 1 : 0);
   $("boards").classList.toggle("two", panels === 2);
   $("boards").classList.toggle("three", panels === 3);
+  $("rows").classList.toggle("dense", data.players.length > DENSE);
+  $("rows").classList.toggle("cols", panels < 3);
+  $("advRows").classList.toggle("dense", adv.length > DENSE);
+  $("quizRows").classList.toggle("dense", qz.length > DENSE);
   $("advRows").innerHTML = rowsHtml(adv, data.advTotalParts, lastAdv);
   lastAdv = Object.fromEntries(adv.map((p) => [p.nick, p.score]));
   $("quizRows").innerHTML = rowsHtml(qz, 0, lastQuiz);
   lastQuiz = Object.fromEntries(qz.map((p) => [p.nick, p.score]));
   const medals = ["🥇", "🥈", "🥉"];
+  // ranks 4 to 10 earn a speed bonus too, but only the top 3 get a chip
   $("bloods").innerHTML = data.firstBloods
+    .filter((f) => f.rank <= 3)
     .sort((a, b) => a.qid.localeCompare(b.qid) || a.rank - b.rank)
     .map((f) => `<span class="chip">🩸 ${esc(f.qid.toUpperCase())} ${medals[f.rank - 1]} ${esc(f.nick)}</span>`).join("");
 }
@@ -122,7 +133,7 @@ async function quizBoard() {
 function sideHtml() {
   const side = $("qside");
   if (!side || !ranking) return;
-  const rows = (ranking.quiz || []).slice(0, 10).map((p, i) => `<div class="srow"><span class="rank">#${i + 1}</span>
+  const rows = (ranking.quiz || []).slice(0, 15).map((p, i) => `<div class="srow"><span class="rank">#${i + 1}</span>
     <span class="name">${esc(p.nick)}</span><b>${p.score}</b></div>`).join("");
   side.innerHTML = `<h2>Quiz</h2>${rows || '<p class="sub">Points appear at each reveal.</p>'}
     <p class="sjoin">${ranking.players.length} players · join with code <b>${esc(ranking.session)}</b></p>`;

@@ -2,8 +2,9 @@
 const API = window.QUEST_API;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-// escaped text, with `backticks` shown as code and **stars** as bold
-const md = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+// escaped text, with `backticks` shown as code, **stars** as bold and [text](https://…) as a link
+const md = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+  .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>').replace(/\n/g, "<br>");
 let token = null;
 let state = null;
 let timer = null;
@@ -67,7 +68,15 @@ function render() {
   const main = state.questions.filter((q) => q.stage === "main");
   const advanced = state.questions.filter((q) => q.stage === "advanced");
   const act = state.activities || { dig: true, advanced: true };
-  document.body.classList.toggle("lab-paused", !act.dig);
+  document.body.classList.toggle("exam-mode", !!act.exam);
+  document.body.classList.toggle("lab-paused", !act.dig && !act.exam);
+  if (act.exam) {
+    $("debrief").classList.add("hidden");
+    $("dig").classList.remove("locked");  // the lab questions are answered with dig
+    loadExam().catch((e) => { $("missions").innerHTML = `<p class="err">${esc(e.message)}</p>`; });
+    return;
+  }
+  delete $("missions").dataset.exam;
   if (!act.dig) {
     $("missions").innerHTML = `<article class="card waiting"><h2>⏸ Waiting for your teacher</h2>
       <p>The dig lab will start soon. Your progress is kept, and quiz questions still appear here.</p></article>`;
@@ -118,6 +127,79 @@ function partHtml(q, p) {
   return `<div class="part" id="${id}">${head}${input}${hints}<div>${hintBtn}</div><p class="err" role="alert"></p></div>`;
 }
 
+// ---- graded evaluation -----------------------------------------------------------
+// Students answer on their own and may change an answer until the teacher closes the exam.
+// Nothing says right or wrong: the teacher grades the answers afterwards.
+
+let examData = null;
+
+async function loadExam() {
+  const box = $("missions");
+  // built once: the 30 s refresh must not wipe an answer being typed
+  if (box.dataset.exam === "1" && examData) return examProgress();
+  examData = await call("GET", "/exam");
+  box.dataset.exam = "1";
+  box.innerHTML = `<h2 class="stage-title">${esc(examData.title || "Évaluation")}</h2>
+    <p class="sub">Répondez à votre rythme. Vous pouvez modifier une réponse tant que l'évaluation est ouverte : seule la dernière compte.
+    Aucune réponse n'est corrigée à l'écran. Utilisez <code>dig</code> dans votre terminal ou la console.</p>`
+    + examData.questions.map(examHtml).join("");
+  examProgress();
+}
+
+function examProgress() {
+  const done = examData.questions.filter((q) => q.mine != null).length;
+  $("progress").textContent = `${done}/${examData.questions.length} réponses enregistrées · class ${state.session}`;
+  $("barFill").style.width = `${(100 * done) / examData.questions.length}%`;
+}
+
+function examHtml(q, i) {
+  const has = q.mine != null;
+  let input;
+  if (q.type === "mcq") {
+    input = `<div class="opts">${q.options.map((o, k) => `<button class="opt ${q.mine === k ? "chosen" : ""}" data-exopt="${q.id}|${k}">${md(o)}</button>`).join("")}</div>`;
+  } else if (q.type === "multi") {
+    const mine = new Set(q.mine || []);
+    input = `<form class="qmulti" data-exmulti="${q.id}"><p class="sub">Cochez toutes les bonnes réponses.</p>${q.options.map((o, k) => `<label><input type="checkbox" value="${k}" ${mine.has(k) ? "checked" : ""}> ${md(o)}</label>`).join("")}<button>Enregistrer</button></form>`;
+  } else if (q.type === "open") {
+    input = `<form class="exam-open" data-extext="${q.id}"><textarea rows="5" maxlength="1000" aria-label="Votre réponse">${esc(q.mine || "")}</textarea><button>Enregistrer</button></form>`;
+  } else {
+    input = `<form class="row" data-extext="${q.id}"><input type="text" maxlength="200" aria-label="Votre réponse" autocomplete="off" spellcheck="false" autocapitalize="off" value="${esc(q.mine ?? "")}"><button>Enregistrer</button></form>`;
+  }
+  return `<article class="card ${has ? "done" : ""}" id="ex-${q.id}"><h2>Question ${i + 1} <small>${q.points} pt${q.points > 1 ? "s" : ""}</small></h2>
+    <p class="prompt">${md(q.text)}</p>${input}<p class="sub exam-saved">${has ? "✓ Réponse enregistrée" : "Pas encore de réponse"}</p><p class="err" role="alert"></p></article>`;
+}
+
+async function examSave(qid, value) {
+  const card = $(`ex-${qid}`);
+  card.querySelector(".err").textContent = "";
+  try {
+    await call("POST", "/exam/answer", { qid, value });
+    const q = examData.questions.find((x) => x.id === qid);
+    q.mine = value;
+    card.classList.add("done");
+    card.querySelector(".exam-saved").textContent = "✓ Réponse enregistrée";
+    card.querySelectorAll("[data-exopt]").forEach((b) => b.classList.toggle("chosen", b.dataset.exopt === `${qid}|${value}`));
+    examProgress();
+  } catch (e) {
+    card.querySelector(".err").textContent = e.message;
+  }
+}
+
+$("missions").addEventListener("click", (ev) => {
+  const opt = ev.target.closest("[data-exopt]");
+  if (!opt) return;
+  const [qid, k] = opt.dataset.exopt.split("|");
+  examSave(qid, Number(k));
+});
+$("missions").addEventListener("submit", (ev) => {
+  const multi = ev.target.closest("[data-exmulti]");
+  const text = ev.target.closest("[data-extext]");
+  if (!multi && !text) return;
+  ev.preventDefault();
+  if (multi) examSave(multi.dataset.exmulti, [...multi.querySelectorAll("input:checked")].map((i) => Number(i.value)));
+  else examSave(text.dataset.extext, text.querySelector("input, textarea").value);
+});
+
 // ---- actions -------------------------------------------------------------------
 
 async function refresh() {
@@ -142,7 +224,8 @@ async function submit(qid, part, value, partEl, anchor) {
       return;
     }
     floatPoints(anchor, `+${res.points}`);
-    if (res.firstBlood) toast(`🩸 First blood #${res.firstBlood.rank}: +${res.firstBlood.bonus} bonus pts`);
+    const fb = res.firstBlood;
+    if (fb) toast(fb.rank <= 3 ? `🩸 First blood #${fb.rank}: +${fb.bonus} bonus pts` : `⚡ Speed bonus #${fb.rank}: +${fb.bonus} pts`);
     const wasUnlocked = state.unlocked;
     const wasWarm = state.warmupDone;
     const wasAdv = state.advUnlocked;
@@ -251,11 +334,11 @@ async function quizPoll() {
   if (!token || document.hidden) return;
   lastQuizPoll = Date.now();
   let data;
-  try { data = await call("GET", "/quiz"); } catch (e) { return; }
+  try { data = await call("GET", "/quiz"); } catch (e) { dropIfGone(e); return; }
   quizClock = data.now - Date.now();
   quizLive = data.live;
   // a teacher's switch shows up at the quiz's pace, without waiting for the 30 s refresh
-  if (state && JSON.stringify(data.activities) !== JSON.stringify(state.activities)) refresh().catch(() => {});
+  if (state && JSON.stringify(data.activities) !== JSON.stringify(state.activities)) refresh().catch(dropIfGone);
   $("quizScore").textContent = data.quizScore;
   $("quizScoreBox").classList.toggle("hidden", !data.quizScore);
   const box = $("quiz");
@@ -407,15 +490,20 @@ function start() {
   $("game").classList.remove("hidden");
   refresh().catch(logout);
   clearInterval(timer);
-  timer = setInterval(() => { if (!document.hidden && !document.activeElement.matches("input")) refresh().catch(() => {}); }, 30000);
+  timer = setInterval(() => { if (!document.hidden && !document.activeElement.matches("input")) refresh().catch(dropIfGone); }, 30000);
   clearInterval(quizTimer);
   quizPoll();
   // with the doorbell up, the teacher's actions arrive at once: poll only every 20 s, as a safety net
   quizTimer = setInterval(() => { if (!live.up || Date.now() - lastQuizPoll > 20000) quizPoll(); }, 3000);
   live = Live.connect(token.split(":")[0], (msg) => {
     quizPoll();
-    if (msg.kind === "activities" || msg.kind === "session") refresh().catch(() => {});
+    if (msg.kind === "activities" || msg.kind === "session") refresh().catch(dropIfGone);
   });
+}
+
+// the teacher removed this player or reset the class: back to the login
+function dropIfGone(e) {
+  if (e.status === 401) logout();
 }
 
 function logout() {
@@ -430,15 +518,19 @@ $("login").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   $("loginErr").textContent = "";
   try {
-    const res = await call("POST", "/join", { session: $("session").value.trim(), nick: $("nick").value.trim() });
+    const res = await call("POST", "/join", { session: $("session").value.trim(), nick: $("nick").value.trim(), pin: $("pin").value.trim() });
     token = res.token;
     save(token);
     start();
+    if (res.rejoined) toast(`Welcome back, ${res.nick}: your progress is restored`);
   } catch (e) {
     $("loginErr").textContent = e.message;
   }
 });
-$("leave").onclick = logout;
+$("leave").onclick = () => {
+  if (state && !state.hasPin && !confirm("You set no PIN: you will not be able to come back with this nickname.\n\nLeave anyway?")) return;
+  logout();
+};
 
 const params = new URLSearchParams(location.search);
 if (params.get("session")) $("session").value = params.get("session");

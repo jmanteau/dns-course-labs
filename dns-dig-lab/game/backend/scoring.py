@@ -1,4 +1,4 @@
-"""Points, hint penalties and first-blood bonuses."""
+"""Points, hint penalties and speed bonuses."""
 
 # share of a part's points that its hints take, cumulative, by stage (the warm-up uses the main table):
 # the advanced missions have a 3-step ladder, concept, ingredients, then the full command
@@ -8,7 +8,10 @@ HINT_PENALTY = {
 }
 MCQ_WRONG_PENALTY = 0.25
 FLOOR = 0.10
-FIRST_BLOOD = {1: 50, 2: 25, 3: 10}
+# the first ten players to clear a mission get a bonus that shrinks with their rank; the top 3 are the
+# "first bloods" shown on the board
+FIRST_BLOOD = {1: 50, 2: 40, 3: 30, 4: 25, 5: 20, 6: 15, 7: 10, 8: 5, 9: 5, 10: 5}
+SPEED_RANKS = tuple(FIRST_BLOOD)
 
 
 def penalty(stage, n):

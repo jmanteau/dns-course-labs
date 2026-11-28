@@ -27,7 +27,7 @@ SIM     := $(COMPOSE) -f $(SIM_DIR)/compose.yaml
 .PHONY: help setup dev test live zone-check server-check deck synth deploy deploy-zone \
         server-build server-deploy server-logs server-firewall \
         sim-build sim-up sim-test sim-dev sim-down session close reopen \
-        lab-on lab-off advanced-on advanced-off quiz-check quiz-serve quiz-list quiz-open quiz-reveal quiz-close quiz-bots clean
+        lab-on lab-off advanced-on advanced-off quiz-check quiz-serve quiz-list quiz-open quiz-reveal quiz-close quiz-bots exam-check exam-on exam-off exam-marks clean
 
 .DEFAULT_GOAL := help
 
@@ -58,6 +58,9 @@ help:
 	@echo "make lab-on CODE=CLASS-A / lab-off       start or pause the dig lab (paused: students see a waiting screen)"
 	@echo "make advanced-on CODE=CLASS-A / advanced-off   open or pause the advanced missions"
 	@echo "make quiz-check   validate the live quiz questions (secret/quiz.json)"
+	@echo "make exam-check   validate the exam questions (secret/exam.json)"
+	@echo "make exam-on CODE=CLASS-A / exam-off     the exam replaces the missions on every student's screen"
+	@echo "make exam-marks CODE=CLASS-A             the exam graded now, as CSV (in marks-CLASS-A.csv)"
 	@echo "make quiz-serve [N=20]   rehearse locally: the game, the admin page, the board and N simulated players"
 	@echo "                         in one command (session DEV, admin token dev); Ctrl-C stops everything"
 	@echo "make quiz-list CODE=CLASS-A          the quiz rounds and question ids, and what is live"
@@ -189,6 +192,18 @@ quiz-close:
 
 quiz-bots:
 	$(PY) tools/quiz_bots.py --api $(API) --session $(CODE) --bots $(N)
+
+exam-check:
+	$(PY) backend/exam.py check secret/exam.json
+
+exam-on:
+	$(PY) admin.py exam $(CODE) on
+
+exam-off:
+	$(PY) admin.py exam $(CODE) off
+
+exam-marks:
+	$(PY) admin.py exam $(CODE) marks > marks-$(CODE).csv && echo "marks-$(CODE).csv"
 
 clean:
 	rm -rf build .pytest_cache infra/cdk.out

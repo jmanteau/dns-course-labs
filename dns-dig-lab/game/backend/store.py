@@ -1,7 +1,7 @@
 """DynamoDB access. One table, keys PK/SK:
 
   S#<code> | META              session (status, name, activities, live quiz question)
-  S#<code> | P#<nick>          player (tokenHash, score, advScore, solved, hints, wrong)
+  S#<code> | P#<nick>          player (tokenHash, pinHash, score, advScore, solved, hints, wrong, advUnlocked)
   S#<code> | FIRST#<qid>#<n>   first-blood winners, written with a conditional put
   S#<code> | QA#<qid>#<nick>   a live-quiz answer (one per player, conditional put); open ones get voters
   S#<code> | WS#<connId>       an open page's WebSocket connection (DynamoDB TTL)
@@ -93,7 +93,7 @@ def set_activities(code, activities):
 # players ----------------------------------------------------------------------
 
 
-def create_player(code, nick, token_hash):
+def create_player(code, nick, token_hash, pin_hash=None):
     _conditional(
         table().put_item,
         Item={
@@ -101,6 +101,7 @@ def create_player(code, nick, token_hash):
             "SK": f"P#{nick.lower()}",
             "nick": nick,
             "tokenHash": token_hash,
+            **({"pinHash": pin_hash} if pin_hash else {}),
             "score": 0,
             "advScore": 0,
             "solved": {},
@@ -123,6 +124,90 @@ def get_player(code, nick):
 def list_players(code):
     resp = table().query(KeyConditionExpression=Key("PK").eq(f"S#{code}") & Key("SK").begins_with("P#"))
     return [plain(i) for i in resp["Items"]]
+
+
+def _set_player(code, nick, **fields):
+    """SET some attributes of an existing player. Conflict if the player is gone."""
+    names = {f"#a{i}": k for i, k in enumerate(fields)}
+    _conditional(
+        table().update_item,
+        Key={"PK": f"S#{code}", "SK": f"P#{nick.lower()}"},
+        UpdateExpression="SET " + ", ".join(f"#a{i} = :v{i}" for i in range(len(fields))),
+        ConditionExpression="attribute_exists(PK)",
+        ExpressionAttributeNames=names,
+        ExpressionAttributeValues={f":v{i}": v for i, v in enumerate(fields.values())},
+    )
+
+
+def set_token(code, nick, token_hash):
+    """A rejoin with the right PIN: the new device gets the account, the old token stops working."""
+    _set_player(code, nick, tokenHash=token_hash, pinWrong={"c": 0, "t": 0})
+
+
+def set_pin(code, nick, pin_hash):
+    _set_player(code, nick, pinHash=pin_hash, pinWrong={"c": 0, "t": 0})
+
+
+def record_pin_wrong(code, nick, count, at):
+    _set_player(code, nick, pinWrong={"c": count, "t": at})
+
+
+def set_adv_unlocked(code, nick, value):
+    """The teacher opens (or closes again) the advanced missions for one player, whatever their progress."""
+    _set_player(code, nick, advUnlocked=value)
+
+
+def _delete_all(keys):
+    with table().batch_writer() as batch:
+        for k in keys:
+            batch.delete_item(Key={"PK": k["PK"], "SK": k["SK"]})
+
+
+def _items(code, prefix):
+    """Every item of a session whose sort key starts with prefix, across pages."""
+    kwargs = {"KeyConditionExpression": Key("PK").eq(f"S#{code}") & Key("SK").begins_with(prefix)}
+    out = []
+    while True:
+        resp = table().query(**kwargs)
+        out += resp["Items"]
+        if "LastEvaluatedKey" not in resp:
+            return out
+        kwargs["ExclusiveStartKey"] = resp["LastEvaluatedKey"]
+
+
+def delete_player(code, nick):
+    """Remove a player with their quiz and exam answers and the first bloods they won (the other ranks do not move)."""
+    low = nick.lower()
+    gone = [i for i in _items(code, "QA#") if i["SK"].rsplit("#", 1)[1] == low] + _items(code, f"EX#{low}#")
+    gone += [i for i in _items(code, "FIRST#") if str(i.get("nick", "")).lower() == low]
+    gone.append({"PK": f"S#{code}", "SK": f"P#{low}"})
+    _delete_all(gone)
+
+
+def reset_lab(code):
+    """Players keep their nickname, PIN and quiz score; the missions start over."""
+    for p in _items(code, "P#"):
+        table().update_item(
+            Key={"PK": p["PK"], "SK": p["SK"]},
+            UpdateExpression="SET score = :z, advScore = :z, solved = :e, hints = :e, wrong = :e, bonus = :e,"
+                             " lastSolveAt = :z, lastAdvSolveAt = :z REMOVE advUnlocked",
+            ExpressionAttributeValues={":z": 0, ":e": {}},
+        )
+    _delete_all(_items(code, "FIRST#"))
+
+
+def reset_quiz(code):
+    """Quiz answers and scores go; the live question is closed."""
+    for p in _items(code, "P#"):
+        table().update_item(Key={"PK": p["PK"], "SK": p["SK"]}, UpdateExpression="REMOVE quizScore, lastQuizAt")
+    _delete_all(_items(code, "QA#"))
+    set_quiz(code, None)
+
+
+def reset_all(code):
+    """Every player, answer (quiz and exam) and first blood goes; the session itself (name, status, activities) stays."""
+    _delete_all(_items(code, "P#") + _items(code, "QA#") + _items(code, "FIRST#") + _items(code, "EX#"))
+    set_quiz(code, None)
 
 
 def record_hint(code, nick, part_key, n):
@@ -163,7 +248,7 @@ def record_solve(code, nick, part_key, points, now, field="score"):
 
 
 def claim_first_blood(code, qid, nick, ranks, bonuses, field="score"):
-    """Try rank 1, 2, 3 in turn; the conditional put makes the race atomic. Returns (rank, bonus) or None."""
+    """Try each rank in turn (1, 2, 3…); the conditional put makes the race atomic. Returns (rank, bonus) or None."""
     for rank in ranks:
         try:
             _conditional(
@@ -221,6 +306,22 @@ def get_quiz_answer(code, qid, nick):
 def list_quiz_answers(code, qid):
     resp = table().query(KeyConditionExpression=Key("PK").eq(f"S#{code}") & Key("SK").begins_with(f"QA#{qid}#"))
     return [plain(i) for i in resp["Items"]]
+
+
+def list_all_quiz_answers(code):
+    """Every quiz answer of the session, with its question id, for the export."""
+    return [{"qid": i["SK"].split("#")[1], **plain(i)} for i in _items(code, "QA#")]
+
+
+def save_exam_answer(code, nick, qid, value, at):
+    """A student's answer to an exam question: saved again every time they change it."""
+    table().put_item(Item={"PK": f"S#{code}", "SK": f"EX#{nick.lower()}#{qid}", "nick": nick, "qid": qid,
+                           "value": value, "at": at})
+
+
+def list_exam_answers(code, nick=None):
+    """The exam answers of one student, or of the whole session."""
+    return [plain(i) for i in _items(code, f"EX#{nick.lower()}#" if nick else "EX#")]
 
 
 def add_vote(code, qid, author, voter):

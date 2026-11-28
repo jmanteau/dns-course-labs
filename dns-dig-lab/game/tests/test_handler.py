@@ -90,11 +90,23 @@ def test_scoring_with_hint_and_first_blood(session):
     # alice completes q01 first, bob second
     call("POST", "/answer", {"qid": "q01", "part": "a", "value": "1.2.3.4"}, bob)
     status, body = call("POST", "/answer", {"qid": "q01", "part": "b", "value": 1}, bob)
-    assert body["firstBlood"] == {"rank": 2, "bonus": 25}
+    assert body["firstBlood"] == {"rank": 2, "bonus": 40}
     board = call("GET", "/leaderboard", query={"session": "cls1"})[1]
-    assert [p["nick"] for p in board["players"]] == ["alice", "bob"] or board["players"][0]["score"] >= board["players"][1]["score"]
     assert {(f["nick"], f["rank"]) for f in board["firstBloods"]} == {("alice", 1), ("bob", 2)}
-    assert board["players"][0]["score"] == 20 + 75 + 100 + 50
+    scores = {p["nick"]: p["score"] for p in board["players"]}
+    assert scores == {"alice": 20 + 75 + 100 + 50, "bob": 20 + 100 + 100 + 40}  # bob's hint-free run beats alice
+
+
+
+def test_speed_bonus_for_the_first_ten(session):
+    """Ranks 1 to 10 get a shrinking bonus; the 11th player to clear a mission gets none."""
+    won = []
+    for i in range(11):
+        tok = warmed(f"player{i:02d}")
+        call("POST", "/answer", {"qid": "q01", "part": "a", "value": "1.2.3.4"}, tok)
+        won.append(call("POST", "/answer", {"qid": "q01", "part": "b", "value": 1}, tok)[1]["firstBlood"])
+    assert [w["bonus"] for w in won[:10]] == [50, 40, 30, 25, 20, 15, 10, 5, 5, 5]
+    assert [w["rank"] for w in won[:10]] == list(range(1, 11)) and won[10] is None
 
 
 def test_wrong_mcq_penalty_and_rate_limit(session):

@@ -20,6 +20,20 @@
       <h2>Session</h2>
       <p id="sessionInfo"></p>
       <button id="sessionToggle" class="ghost"></button>
+      <div class="present-row">
+        <span class="sub">Export every stat:</span>
+        <button id="exportCsv" class="ghost" title="One row per student, one column per lab part">CSV</button>
+        <button id="exportJson" class="ghost" title="Everything, quiz answers included">JSON</button>
+      </div>
+      <div class="present-row">
+        <select id="resetScope" aria-label="What to reset">
+          <option value="lab">Reset the lab (scores, solved parts; students and quiz kept)</option>
+          <option value="quiz">Reset the quiz (answers and quiz scores)</option>
+          <option value="all">Reset everything (every student is removed)</option>
+        </select>
+        <label class="sub"><input type="checkbox" id="resetExport" checked> export first</label>
+        <button id="resetGo" class="danger">Reset…</button>
+      </div>
     </section>
 
     <section class="card">
@@ -27,7 +41,11 @@
       <p class="sub">What students can work on. Off: they see a waiting screen, their progress is kept.</p>
       <label class="switch"><input type="checkbox" id="actDig"> <span><b>Dig lab</b>: warm-up, missions and the dig console</span> <em id="actDigState"></em></label>
       <label class="switch"><input type="checkbox" id="actAdvanced"> <span><b>Advanced missions</b>: for those who solved 80% of the missions</span> <em id="actAdvancedState"></em></label>
+      <label class="switch"><input type="checkbox" id="actAdvAll"> <span><b>Advanced for everyone</b>: skip the 80% rule</span> <em id="actAdvAllState"></em></label>
+      <label class="switch"><input type="checkbox" id="actExam"> <span><b>Exam</b>: replaces the missions; students answer on their own, without feedback</span> <em id="actExamState"></em></label>
+      <p><button id="examMarks" class="ghost" title="The exam graded now: one row per student, the answer and the mark of each question">Exam marks (CSV)</button></p>
     </section>
+
 
     <section class="card quiz-admin">
       <h2>Live quiz</h2>
@@ -48,6 +66,17 @@
           <div class="frame"><iframe id="boardFrame" title="What the projector shows" tabindex="-1"></iframe></div>
         </figure>
       </div>
+    </section>
+    <section class="card wide">
+      <h2>Students</h2>
+      <p class="sub">🔑 has a PIN (can come back with the same nickname). Advanced: reached by the 80% rule, or opened by you.</p>
+      <div class="table-wrap"><table class="students" id="students"></table></div>
+    </section>
+
+    <section class="card wide">
+      <h2>Lab progress</h2>
+      <p class="sub">Students who cleared each question. Open a row for the names per part.</p>
+      <div id="lab" class="lab"></div>
     </section>
   </div>
 </main>

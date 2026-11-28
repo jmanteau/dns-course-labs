@@ -9,6 +9,12 @@ def test_part_points():
     assert scoring.part_points(100, hints_used=2, wrong_mcq=9) == 10  # floor
 
 
+
+def test_speed_bonus_shrinks_with_rank():
+    bonuses = [scoring.FIRST_BLOOD[r] for r in scoring.SPEED_RANKS]
+    assert scoring.SPEED_RANKS == tuple(range(1, 11)) and bonuses == sorted(bonuses, reverse=True)
+
+
 def test_hint_cost():
     assert scoring.hint_cost(100, 1) == 25
     assert scoring.hint_cost(100, 2) == 25

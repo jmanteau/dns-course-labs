@@ -22,7 +22,7 @@ button, input { font: inherit; color: inherit; }
 button { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 6px; padding: 8px 14px; cursor: pointer; font-weight: 700; }
 button.ghost { background: transparent; color: var(--dim); border: 1px solid var(--line); font-weight: 400; padding: 5px 10px; }
 button:disabled { opacity: .5; cursor: default; }
-input[type=text] { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; width: 100%; }
+input[type=text], input[type=password] { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; width: 100%; }
 input:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .hidden, [hidden] { display: none !important; }
 .err { color: var(--bad); min-height: 1.4em; margin: 6px 0 0; }
@@ -128,6 +128,14 @@ select { font: inherit; color: var(--ink); background: var(--bg); border: 1px so
 .lrow .sc { text-align: right; color: var(--accent); font-weight: 800; }
 .lrow.flash { animation: flash 1.2s; }
 @keyframes flash { from { background: color-mix(in srgb, var(--accent) 35%, var(--panel)); } }
+/* a big class: one-line rows (the progress bar beside the name), and the main ranking in two columns */
+.rows.dense { gap: 3px; margin-top: 12px; }
+.rows.dense .lrow { padding: 1px 10px; border-radius: 6px; font-size: clamp(13px, 1.4vw, 17px); grid-template-columns: 2.4em 1fr 3.6em; gap: 8px; }
+.rows.dense .lrow .name { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rows.dense .lrow .bar { flex: 0 0 22%; height: 4px; margin-left: auto; }
+.rows.dense.cols { display: block; columns: 2; column-gap: 12px; }
+.rows.dense.cols .lrow { break-inside: avoid; margin-bottom: 3px; }
+@media (max-width: 760px) { .rows.dense.cols { columns: 1; } }
 .bloods { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 .chip { border: 1px solid var(--gold); color: var(--gold); border-radius: 999px; padding: 3px 12px; font-size: 14px; }
 .boards.three { grid-template-columns: 2fr 1fr 1fr; }
@@ -147,6 +155,13 @@ body.quiz-on { overflow: hidden; }
 body.quiz-on .dig-toggle, body.quiz-on .dig.open { display: none; }
 body.lab-paused .dig, body.lab-paused .dig-toggle { display: none !important; }
 .waiting { text-align: center; padding: 40px 16px; border-style: dashed; }
+/* the graded evaluation: no score on screen, the chosen option stays marked */
+body.exam-mode .score { display: none; }
+.opt.chosen { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 700; }
+.exam-open { display: grid; gap: 8px; }
+.exam-open textarea { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; resize: vertical; }
+.exam-open button { justify-self: start; }
+.prompt code { overflow-wrap: anywhere; }  /* log lines in a question wrap on a phone */
 .waiting h2 { font-size: 24px; color: var(--gold); }
 .paused { color: var(--gold); font-weight: 700; font-size: clamp(16px, 2vw, 24px); margin: 6px 0 0; }
 .qmulti { display: grid; gap: 8px; }
@@ -173,6 +188,12 @@ body.lab-paused .dig, body.lab-paused .dig-toggle { display: none !important; }
 .qlist { display: flex; flex-wrap: wrap; gap: 4px; }
 .qlist button { min-width: 2.4em; padding: 4px 8px; }
 .qlist button.live { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+/* the presenter's list of who answered */
+.who { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+.who span { border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; font-size: 13px; color: var(--dim); }
+.who span.right { border-color: var(--accent); color: var(--accent); }
+.who span.part { border-color: var(--gold); color: var(--gold); }
+.who span.wrong { border-color: var(--bad); color: var(--bad); }
 /* while a question is live: the question, and the quiz ranking in a side column */
 .quizview { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 28px; align-items: start; }
 .qmain { display: grid; gap: 18px; }
@@ -222,3 +243,25 @@ body.lab-paused .dig, body.lab-paused .dig-toggle { display: none !important; }
 .boardprev iframe { width: 1280px; height: 720px; border: 0; transform: scale(.375); transform-origin: 0 0; pointer-events: none; }
 @media (max-width: 1000px) { .quiz-split { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* admin: students, lab progress, reset */
+.admin-grid .wide { grid-column: 1 / -1; }
+button.danger { background: var(--bad); color: #fff; }
+button.small { padding: 3px 8px; font-size: 13px; }
+.table-wrap { overflow-x: auto; }
+.students { width: 100%; border-collapse: collapse; font-size: 14px; }
+.students th, .students td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.students th { color: var(--dim); font-weight: 400; }
+.students td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.students td.acts { display: flex; gap: 6px; justify-content: flex-end; }
+.students .tag { color: var(--accent); }
+.lab { display: grid; gap: 6px; }
+.lab details > summary { list-style: none; cursor: pointer; }
+.lab details > summary::-webkit-details-marker { display: none; }
+.lab .qbar span::before { content: "▸ "; color: var(--dim); }
+.lab details[open] .qbar span::before { content: "▾ "; }
+.lab .qbar b { white-space: nowrap; }
+.lab .qbar { grid-template-columns: 1fr auto; }
+.lab-parts { margin: 4px 0 8px 22px; display: grid; gap: 4px; font-size: 14px; }
+.lab-parts b { color: var(--dim); font-weight: 400; }
+.lab-stage { color: var(--dim); font-size: 13px; margin: 8px 0 0; text-transform: uppercase; letter-spacing: .05em; }

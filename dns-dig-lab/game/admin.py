@@ -6,14 +6,19 @@
     python admin.py reopen CLASS-A
     python admin.py lab CLASS-A dig off          # pause the dig lab (students see a waiting screen)
     python admin.py lab CLASS-A advanced on      # open the advanced missions
+    python admin.py dump CLASS-A > class-a.json  # every stat of the session (players, quiz answers)
+    python admin.py reset CLASS-A lab            # start over: lab, quiz or all (every player removed)
     python admin.py quiz CLASS-A list            # the quiz rounds and question ids
     python admin.py quiz CLASS-A open r1q01      # put a question on every screen
     python admin.py quiz CLASS-A reveal          # show the answer and add the points
     python admin.py quiz CLASS-A close           # back to the leaderboards
+    python admin.py exam CLASS-A on              # the exam replaces the missions (off: back to the lab)
+    python admin.py exam CLASS-A marks > marks.csv   # the exam graded now, one row per student
 
 Needs QUEST_API (the ApiUrl output) and the admin token, either in QUEST_ADMIN_TOKEN
 or read from Secrets Manager with QUEST_ADMIN_SECRET_ARN (the AdminSecretArn output).
 """
+import csv
 import json
 import os
 import sys
@@ -72,6 +77,27 @@ def quiz(code, action, qid=None):
         sys.exit(__doc__)
 
 
+def marks(data):
+    """CSV on stdout: per question the answer and the mark, then the total of each section. The mark is empty
+    for open answers (to mark by hand) and is "?" when the live DNS check failed (run it again)."""
+    questions = data["questions"]
+    sections = sorted({q["section"] for q in questions})
+    out = csv.writer(sys.stdout)
+    head = ["nick"]
+    for q in questions:
+        head += [f"{q['id']} answer", f"{q['id']} /{q['points']:g}"]
+    out.writerow(head + [f"total {s or 'all'} /{sum(q['points'] for q in questions if q['section'] == s):g}"
+                         for s in sections])
+    for p in data["players"]:
+        row = [p["nick"]]
+        for q in questions:
+            a = p["answers"].get(q["id"], {})
+            value = a.get("value", "")
+            row += [json.dumps(value) if isinstance(value, list) else value,
+                    "?" if a.get("checkFailed") else "" if a.get("mark") is None else a["mark"]]
+        out.writerow(row + [p["totals"].get(s, 0) for s in sections])
+
+
 def main(argv):
     if len(argv) >= 2 and argv[0] == "create":
         print(post("/admin/session", {"code": argv[1], "name": " ".join(argv[2:]) or argv[1]}))
@@ -79,6 +105,14 @@ def main(argv):
         print(post(f"/admin/session/{argv[1]}/status", {"status": "open" if argv[0] == "reopen" else "closed"}))
     elif len(argv) == 4 and argv[0] == "lab" and argv[2] in ("dig", "advanced") and argv[3] in ("on", "off"):
         print(post(f"/admin/session/{argv[1].upper()}/activities", {argv[2]: argv[3] == "on"}))
+    elif len(argv) == 2 and argv[0] == "dump":
+        print(json.dumps(get(f"/admin/session/{argv[1].upper()}/export"), indent=2))
+    elif len(argv) == 3 and argv[0] == "reset" and argv[2] in ("lab", "quiz", "all"):
+        print(post(f"/admin/session/{argv[1].upper()}/reset", {"scope": argv[2]}))
+    elif len(argv) == 3 and argv[0] == "exam" and argv[2] in ("on", "off"):
+        print(post(f"/admin/session/{argv[1].upper()}/activities", {"exam": argv[2] == "on"}))
+    elif len(argv) == 3 and argv[0] == "exam" and argv[2] == "marks":
+        marks(get(f"/admin/session/{argv[1].upper()}/exam"))
     elif len(argv) >= 3 and argv[0] == "quiz":
         quiz(argv[1].upper(), argv[2], argv[3] if len(argv) > 3 else None)
     else:

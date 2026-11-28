@@ -1,0 +1,9 @@
+{
+  "title": "Exam",
+  "questions": [
+    {"id": "e1", "type": "mcq", "section": "cours", "points": 2, "text": "Port?", "options": ["53", "80"], "answer": 0, "explain": "53."},
+    {"id": "e2", "type": "multi", "section": "cours", "points": 3, "text": "ccTLD?", "options": [".fr", ".io", ".com"], "answer": [0, 1]},
+    {"id": "e3", "type": "static", "section": "tp", "points": 2, "text": "IP of www?", "check": {"kind": "rrset", "name": "www.example.com", "type": "A"}},
+    {"id": "e4", "type": "open", "section": "tp", "points": 3, "text": "Explain."}
+  ]
+}
