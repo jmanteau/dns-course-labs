@@ -1,0 +1,628 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="drawio" version="26.0.0">
+  <diagram name="Sequential vs Async" id="page1">
+    <mxGraphModel dx="1400" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1800" pageHeight="1200" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- ==================== TITLE ==================== -->
+        <mxCell id="title1" value="&lt;b&gt;DNS Data Infiltration: Sequential vs Async Transfer&lt;/b&gt;" style="text;html=1;align=center;fontSize=24;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="300" y="20" width="800" height="50" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== DNS RESOLUTION CHAIN ==================== -->
+        <mxCell id="chain_label" value="&lt;b&gt;DNS Resolution Chain&lt;/b&gt;" style="text;html=1;align=left;fontSize=16;fontColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="40" y="80" width="300" height="30" as="geometry" />
+        </mxCell>
+
+        <mxCell id="client" value="&lt;b&gt;Client&lt;/b&gt;&#xa;(compromised host)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="60" y="120" width="200" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="dns_int" value="&lt;b&gt;dns_internal&lt;/b&gt;&#xa;(recursive resolver)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="420" y="120" width="220" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="dns_pub" value="&lt;b&gt;dns_public&lt;/b&gt;&#xa;(authoritative)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="800" y="120" width="220" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" value="&lt;b&gt;C2 Server&lt;/b&gt;&#xa;(infiltration DNS)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="120" width="200" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- Chain arrows -->
+        <mxCell id="e_c_di" value="TXT query" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;flowAnimation=1;fontSize=12;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;" edge="1" parent="1" source="client" target="dns_int">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_di_c" value="response" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;fontSize=12;strokeColor=#999999;exitX=0;exitY=0.7;exitDx=0;exitDy=0;entryX=1;entryY=0.7;entryDx=0;entryDy=0;" edge="1" parent="1" source="dns_int" target="client">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_di_dp" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;flowAnimation=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="dns_int" target="dns_pub">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_dp_c2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;flowAnimation=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="dns_pub" target="c2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== SEQUENTIAL APPROACH ==================== -->
+        <mxCell id="seq_swim" value="&lt;b&gt;Sequential (dig)&lt;/b&gt;  |  10 KB/s" style="swimlane;startSize=40;fillColor=#f5f5f5;strokeColor=#999999;fontColor=#666666;fontSize=16;html=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="250" width="1500" height="240" as="geometry" />
+        </mxCell>
+
+        <!-- Time axis -->
+        <mxCell id="seq_time" value="" style="endArrow=block;endFill=1;html=1;strokeColor=#999999;strokeWidth=2;" edge="1" parent="seq_swim">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="40" y="200" as="sourcePoint" />
+            <mxPoint x="1440" y="200" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="seq_tlabel" value="time" style="text;html=1;fontSize=13;fontColor=#999999;fontStyle=2;" vertex="1" parent="seq_swim">
+          <mxGeometry x="1400" y="175" width="60" height="24" as="geometry" />
+        </mxCell>
+
+        <!-- Query 0 -->
+        <mxCell id="sq_fork0" value="fork&#xa;dig" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFD700;strokeColor=#B8860B;fontSize=12;fontColor=#333333;fontStyle=1;" vertex="1" parent="seq_swim">
+          <mxGeometry x="40" y="60" width="70" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="sq_q0" value="query 0" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;fontSize=12;" vertex="1" parent="seq_swim">
+          <mxGeometry x="120" y="60" width="80" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="sq_w0" value="wait..." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#EEEEEE;strokeColor=#CCCCCC;fontSize=12;fontStyle=2;fontColor=#999999;" vertex="1" parent="seq_swim">
+          <mxGeometry x="210" y="60" width="80" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="sq_r0" value="resp 0" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="seq_swim">
+          <mxGeometry x="300" y="60" width="70" height="50" as="geometry" />
+        </mxCell>
+
+        <!-- Query 1 -->
+        <mxCell id="sq_fork1" value="fork&#xa;dig" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFD700;strokeColor=#B8860B;fontSize=12;fontColor=#333333;fontStyle=1;" vertex="1" parent="seq_swim">
+          <mxGeometry x="400" y="60" width="70" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="sq_q1" value="query 1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;fontSize=12;" vertex="1" parent="seq_swim">
+          <mxGeometry x="480" y="60" width="80" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="sq_w1" value="wait..." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#EEEEEE;strokeColor=#CCCCCC;fontSize=12;fontStyle=2;fontColor=#999999;" vertex="1" parent="seq_swim">
+          <mxGeometry x="570" y="60" width="80" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="sq_r1" value="resp 1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="seq_swim">
+          <mxGeometry x="660" y="60" width="70" height="50" as="geometry" />
+        </mxCell>
+
+        <!-- Query 2 -->
+        <mxCell id="sq_fork2" value="fork&#xa;dig" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFD700;strokeColor=#B8860B;fontSize=12;fontColor=#333333;fontStyle=1;" vertex="1" parent="seq_swim">
+          <mxGeometry x="760" y="60" width="70" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="sq_q2" value="query 2" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;fontSize=12;" vertex="1" parent="seq_swim">
+          <mxGeometry x="840" y="60" width="80" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="sq_w2" value="wait..." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#EEEEEE;strokeColor=#CCCCCC;fontSize=12;fontStyle=2;fontColor=#999999;" vertex="1" parent="seq_swim">
+          <mxGeometry x="930" y="60" width="80" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="sq_r2" value="resp 2" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="seq_swim">
+          <mxGeometry x="1020" y="60" width="70" height="50" as="geometry" />
+        </mxCell>
+
+        <!-- Dots -->
+        <mxCell id="sq_dots" value="..." style="text;html=1;fontSize=22;fontColor=#999999;fontStyle=1;" vertex="1" parent="seq_swim">
+          <mxGeometry x="1110" y="65" width="50" height="40" as="geometry" />
+        </mxCell>
+
+        <!-- Annotations -->
+        <mxCell id="sq_ann1" value="~16ms overhead per fork+exec of dig" style="text;html=1;fontSize=13;fontColor=#b85450;fontStyle=2;" vertex="1" parent="seq_swim">
+          <mxGeometry x="40" y="130" width="350" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="sq_ann2" value="Only 1 query in flight at a time" style="text;html=1;fontSize=13;fontColor=#b85450;fontStyle=2;" vertex="1" parent="seq_swim">
+          <mxGeometry x="40" y="158" width="350" height="24" as="geometry" />
+        </mxCell>
+
+        <!-- Bracket for one cycle -->
+        <mxCell id="sq_brace_line" value="" style="endArrow=none;html=1;strokeColor=#b85450;strokeWidth=2;" edge="1" parent="seq_swim">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="540" y="130" as="sourcePoint" />
+            <mxPoint x="730" y="130" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="sq_brace_lbl" value="~16ms per chunk" style="text;html=1;fontSize=12;fontColor=#b85450;align=center;" vertex="1" parent="seq_swim">
+          <mxGeometry x="560" y="135" width="150" height="20" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== ASYNC APPROACH ==================== -->
+        <mxCell id="async_swim" value="&lt;b&gt;Async Sliding Window (Python)&lt;/b&gt;  |  860 KB/s  |  &lt;font color=&quot;#82b366&quot;&gt;~80x faster&lt;/font&gt;" style="swimlane;startSize=40;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=16;html=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="540" width="1500" height="310" as="geometry" />
+        </mxCell>
+
+        <!-- Time axis -->
+        <mxCell id="as_time" value="" style="endArrow=block;endFill=1;html=1;strokeColor=#6c8ebf;strokeWidth=2;" edge="1" parent="async_swim">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="40" y="270" as="sourcePoint" />
+            <mxPoint x="1440" y="270" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="as_tlabel" value="time" style="text;html=1;fontSize=13;fontColor=#6c8ebf;fontStyle=2;" vertex="1" parent="async_swim">
+          <mxGeometry x="1400" y="248" width="60" height="24" as="geometry" />
+        </mxCell>
+
+        <!-- Queries fired in rapid succession -->
+        <mxCell id="as_qlbl" value="&lt;b&gt;Queries sent&lt;/b&gt; (single UDP socket)" style="text;html=1;fontSize=14;fontColor=#333333;" vertex="1" parent="async_swim">
+          <mxGeometry x="40" y="48" width="350" height="26" as="geometry" />
+        </mxCell>
+
+        <mxCell id="as_q0" value="Q0" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=14;fontStyle=1;" vertex="1" parent="async_swim">
+          <mxGeometry x="40" y="80" width="55" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="as_q1" value="Q1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=14;fontStyle=1;" vertex="1" parent="async_swim">
+          <mxGeometry x="105" y="80" width="55" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="as_q2" value="Q2" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=14;fontStyle=1;" vertex="1" parent="async_swim">
+          <mxGeometry x="170" y="80" width="55" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="as_q3" value="Q3" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=14;fontStyle=1;" vertex="1" parent="async_swim">
+          <mxGeometry x="235" y="80" width="55" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="as_q4" value="Q4" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=14;fontStyle=1;" vertex="1" parent="async_swim">
+          <mxGeometry x="300" y="80" width="55" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="as_q5" value="Q5" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=14;fontStyle=1;" vertex="1" parent="async_swim">
+          <mxGeometry x="365" y="80" width="55" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="as_qdots" value="..." style="text;html=1;fontSize=18;fontStyle=1;fontColor=#d6b656;" vertex="1" parent="async_swim">
+          <mxGeometry x="430" y="82" width="40" height="38" as="geometry" />
+        </mxCell>
+
+        <!-- Responses arriving OUT OF ORDER -->
+        <mxCell id="as_rlbl" value="&lt;b&gt;Responses arriving&lt;/b&gt; (out of order!)" style="text;html=1;fontSize=14;fontColor=#333333;" vertex="1" parent="async_swim">
+          <mxGeometry x="40" y="135" width="350" height="26" as="geometry" />
+        </mxCell>
+
+        <mxCell id="as_r3" value="R3" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;fontStyle=1;" vertex="1" parent="async_swim">
+          <mxGeometry x="40" y="166" width="55" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="as_r0" value="R0" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;fontStyle=1;" vertex="1" parent="async_swim">
+          <mxGeometry x="105" y="166" width="55" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="as_r5" value="R5" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;fontStyle=1;" vertex="1" parent="async_swim">
+          <mxGeometry x="170" y="166" width="55" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="as_r1" value="R1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;fontStyle=1;" vertex="1" parent="async_swim">
+          <mxGeometry x="235" y="166" width="55" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="as_r4" value="R4" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;fontStyle=1;" vertex="1" parent="async_swim">
+          <mxGeometry x="300" y="166" width="55" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="as_r2" value="R2" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;fontStyle=1;" vertex="1" parent="async_swim">
+          <mxGeometry x="365" y="166" width="55" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="as_rdots" value="..." style="text;html=1;fontSize=18;fontStyle=1;fontColor=#82b366;" vertex="1" parent="async_swim">
+          <mxGeometry x="430" y="168" width="40" height="38" as="geometry" />
+        </mxCell>
+
+        <!-- Cross-matching arrows -->
+        <mxCell id="as_xq0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#82b366;dashed=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="async_swim" source="as_q0" target="as_r0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="as_xq3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#82b366;dashed=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="async_swim" source="as_q3" target="as_r3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Annotations -->
+        <mxCell id="as_ann1" value="No fork overhead: single process, single socket" style="text;html=1;fontSize=13;fontColor=#6c8ebf;fontStyle=2;" vertex="1" parent="async_swim">
+          <mxGeometry x="40" y="218" width="400" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="as_ann2" value="Up to 100 queries in flight simultaneously" style="text;html=1;fontSize=13;fontColor=#6c8ebf;fontStyle=2;" vertex="1" parent="async_swim">
+          <mxGeometry x="40" y="244" width="400" height="24" as="geometry" />
+        </mxCell>
+
+        <!-- Reorder box -->
+        <mxCell id="as_reorder" value="&lt;b&gt;Reorder by qname index&lt;/b&gt;&#xa;42.in.cc.com &#8594; slot[42]&#xa;3.in.cc.com &#8594; slot[3]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;align=left;spacingLeft=14;" vertex="1" parent="async_swim">
+          <mxGeometry x="530" y="100" width="260" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- Ordered output -->
+        <mxCell id="as_out_lbl" value="&lt;b&gt;Ordered output:&lt;/b&gt;" style="text;html=1;fontSize=13;fontColor=#333333;" vertex="1" parent="async_swim">
+          <mxGeometry x="860" y="80" width="160" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="as_o0" value="0" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;fontStyle=1;" vertex="1" parent="async_swim">
+          <mxGeometry x="860" y="110" width="45" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="as_o1" value="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;fontStyle=1;" vertex="1" parent="async_swim">
+          <mxGeometry x="910" y="110" width="45" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="as_o2" value="2" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;fontStyle=1;" vertex="1" parent="async_swim">
+          <mxGeometry x="960" y="110" width="45" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="as_o3" value="3" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;fontStyle=1;" vertex="1" parent="async_swim">
+          <mxGeometry x="1010" y="110" width="45" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="as_o4" value="4" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;fontStyle=1;" vertex="1" parent="async_swim">
+          <mxGeometry x="1060" y="110" width="45" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="as_o5" value="5" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;fontStyle=1;" vertex="1" parent="async_swim">
+          <mxGeometry x="1110" y="110" width="45" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="as_odots" value="..." style="text;html=1;fontSize=18;fontStyle=1;fontColor=#82b366;" vertex="1" parent="async_swim">
+          <mxGeometry x="1160" y="112" width="40" height="38" as="geometry" />
+        </mxCell>
+
+        <!-- Arrows reorder to output -->
+        <mxCell id="e_reorder_out" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;flowAnimation=1;strokeColor=#9673a6;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="async_swim" source="as_reorder" target="as_o0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- base64 decode -->
+        <mxCell id="as_b64" value="&lt;b&gt;base64 decode&lt;/b&gt;&#xa;&#8594; payload.bin" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;" vertex="1" parent="async_swim">
+          <mxGeometry x="1250" y="100" width="170" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="e_out_b64" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;flowAnimation=1;strokeColor=#d79b00;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="async_swim" source="as_o5" target="as_b64">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== LEGEND ==================== -->
+        <mxCell id="legend" value="&lt;b&gt;Legend&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#666666;verticalAlign=top;fontStyle=0;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="1580" y="250" width="210" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_q" value="" style="rounded=0;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="legend">
+          <mxGeometry x="12" y="36" width="36" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_qt" value="Query in flight" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;" vertex="1" parent="legend">
+          <mxGeometry x="58" y="34" width="140" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_r" value="" style="rounded=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="legend">
+          <mxGeometry x="12" y="68" width="36" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_rt" value="Response received" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;" vertex="1" parent="legend">
+          <mxGeometry x="58" y="66" width="140" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_f" value="" style="rounded=0;html=1;fillColor=#FFD700;strokeColor=#B8860B;" vertex="1" parent="legend">
+          <mxGeometry x="12" y="100" width="36" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_ft" value="fork+exec overhead" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;" vertex="1" parent="legend">
+          <mxGeometry x="58" y="98" width="140" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_p" value="" style="rounded=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="legend">
+          <mxGeometry x="12" y="132" width="36" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_pt" value="Reorder / reassembly" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;" vertex="1" parent="legend">
+          <mxGeometry x="58" y="130" width="150" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_w" value="" style="rounded=0;html=1;fillColor=#EEEEEE;strokeColor=#CCCCCC;" vertex="1" parent="legend">
+          <mxGeometry x="12" y="164" width="36" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_wt" value="Idle / waiting" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;" vertex="1" parent="legend">
+          <mxGeometry x="58" y="162" width="140" height="24" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+  <!-- ==================== PAGE 2: SLIDING WINDOW DETAIL ==================== -->
+  <diagram name="Sliding Window Detail" id="page2">
+    <mxGraphModel dx="1400" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1800" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="p2title" value="&lt;b&gt;Sliding Window Flow Control &amp;amp; Out-of-Order Reassembly&lt;/b&gt;" style="text;html=1;align=center;fontSize=24;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="300" y="20" width="800" height="50" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== LEFT: SLIDING WINDOW ==================== -->
+        <mxCell id="sw_swim" value="&lt;b&gt;Sliding Window (size=100)&lt;/b&gt;" style="swimlane;startSize=40;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=16;html=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="90" width="860" height="470" as="geometry" />
+        </mxCell>
+
+        <!-- State 1: Initial window -->
+        <mxCell id="sw_s1_lbl" value="&lt;b&gt;State 1:&lt;/b&gt; Initial window sent" style="text;html=1;fontSize=14;fontColor=#333333;" vertex="1" parent="sw_swim">
+          <mxGeometry x="30" y="55" width="300" height="28" as="geometry" />
+        </mxCell>
+
+        <!-- Chunk slots - state 1 -->
+        <mxCell id="sw1_c0" value="0" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;fontStyle=1;" vertex="1" parent="sw_swim">
+          <mxGeometry x="30" y="90" width="45" height="35" as="geometry" />
+        </mxCell>
+        <mxCell id="sw1_c1" value="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;fontStyle=1;" vertex="1" parent="sw_swim">
+          <mxGeometry x="80" y="90" width="45" height="35" as="geometry" />
+        </mxCell>
+        <mxCell id="sw1_c2" value="2" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;fontStyle=1;" vertex="1" parent="sw_swim">
+          <mxGeometry x="130" y="90" width="45" height="35" as="geometry" />
+        </mxCell>
+        <mxCell id="sw1_cdots" value="..." style="text;html=1;fontSize=16;fontStyle=1;fontColor=#d6b656;" vertex="1" parent="sw_swim">
+          <mxGeometry x="180" y="90" width="40" height="35" as="geometry" />
+        </mxCell>
+        <mxCell id="sw1_c99" value="99" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;fontStyle=1;" vertex="1" parent="sw_swim">
+          <mxGeometry x="225" y="90" width="45" height="35" as="geometry" />
+        </mxCell>
+        <!-- Not yet sent -->
+        <mxCell id="sw1_c100" value="100" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#CCCCCC;fontSize=12;fontColor=#999999;" vertex="1" parent="sw_swim">
+          <mxGeometry x="290" y="90" width="45" height="35" as="geometry" />
+        </mxCell>
+        <mxCell id="sw1_c101" value="101" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#CCCCCC;fontSize=12;fontColor=#999999;" vertex="1" parent="sw_swim">
+          <mxGeometry x="340" y="90" width="45" height="35" as="geometry" />
+        </mxCell>
+        <mxCell id="sw1_cdots2" value="..." style="text;html=1;fontSize=14;fontColor=#CCCCCC;" vertex="1" parent="sw_swim">
+          <mxGeometry x="390" y="90" width="40" height="35" as="geometry" />
+        </mxCell>
+        <mxCell id="sw1_cN" value="N" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#CCCCCC;fontSize=13;fontColor=#999999;" vertex="1" parent="sw_swim">
+          <mxGeometry x="435" y="90" width="45" height="35" as="geometry" />
+        </mxCell>
+
+        <!-- Window bracket state 1 -->
+        <mxCell id="sw1_brk" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#d6b656;strokeWidth=3;dashed=1;" vertex="1" parent="sw_swim">
+          <mxGeometry x="24" y="85" width="252" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="sw1_wlbl" value="&#9581; window (100 in-flight) &#9582;" style="text;html=1;fontSize=12;fontColor=#d6b656;fontStyle=1;align=center;" vertex="1" parent="sw_swim">
+          <mxGeometry x="30" y="134" width="240" height="22" as="geometry" />
+        </mxCell>
+
+        <!-- State 2: Some responses received, window slides -->
+        <mxCell id="sw_s2_lbl" value="&lt;b&gt;State 2:&lt;/b&gt; Responses arrive &#8594; window slides right" style="text;html=1;fontSize=14;fontColor=#333333;" vertex="1" parent="sw_swim">
+          <mxGeometry x="30" y="185" width="450" height="28" as="geometry" />
+        </mxCell>
+
+        <!-- Received chunks -->
+        <mxCell id="sw2_c0" value="0" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;fontStyle=1;" vertex="1" parent="sw_swim">
+          <mxGeometry x="30" y="225" width="45" height="35" as="geometry" />
+        </mxCell>
+        <mxCell id="sw2_c1" value="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;fontStyle=1;" vertex="1" parent="sw_swim">
+          <mxGeometry x="80" y="225" width="45" height="35" as="geometry" />
+        </mxCell>
+        <mxCell id="sw2_c2" value="2" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;fontStyle=1;" vertex="1" parent="sw_swim">
+          <mxGeometry x="130" y="225" width="45" height="35" as="geometry" />
+        </mxCell>
+        <mxCell id="sw2_cdots" value="..." style="text;html=1;fontSize=16;fontStyle=1;fontColor=#d6b656;" vertex="1" parent="sw_swim">
+          <mxGeometry x="180" y="225" width="40" height="35" as="geometry" />
+        </mxCell>
+        <mxCell id="sw2_c99" value="99" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;fontStyle=1;" vertex="1" parent="sw_swim">
+          <mxGeometry x="225" y="225" width="45" height="35" as="geometry" />
+        </mxCell>
+        <mxCell id="sw2_c100" value="100" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;fontStyle=1;" vertex="1" parent="sw_swim">
+          <mxGeometry x="290" y="225" width="45" height="35" as="geometry" />
+        </mxCell>
+        <mxCell id="sw2_c101" value="101" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;fontStyle=1;" vertex="1" parent="sw_swim">
+          <mxGeometry x="340" y="225" width="45" height="35" as="geometry" />
+        </mxCell>
+        <mxCell id="sw2_c102" value="102" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;fontStyle=1;" vertex="1" parent="sw_swim">
+          <mxGeometry x="390" y="225" width="45" height="35" as="geometry" />
+        </mxCell>
+        <mxCell id="sw2_cdots2" value="..." style="text;html=1;fontSize=14;fontColor=#CCCCCC;" vertex="1" parent="sw_swim">
+          <mxGeometry x="440" y="225" width="40" height="35" as="geometry" />
+        </mxCell>
+        <mxCell id="sw2_cN" value="N" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#CCCCCC;fontSize=13;fontColor=#999999;" vertex="1" parent="sw_swim">
+          <mxGeometry x="485" y="225" width="45" height="35" as="geometry" />
+        </mxCell>
+
+        <!-- Window bracket state 2 -->
+        <mxCell id="sw2_brk" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#d6b656;strokeWidth=3;dashed=1;" vertex="1" parent="sw_swim">
+          <mxGeometry x="175" y="220" width="265" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="sw2_wlbl" value="&#9581; window slid &#8594; &#9582;" style="text;html=1;fontSize=12;fontColor=#d6b656;fontStyle=1;align=center;" vertex="1" parent="sw_swim">
+          <mxGeometry x="220" y="269" width="180" height="22" as="geometry" />
+        </mxCell>
+
+        <!-- Slide arrow -->
+        <mxCell id="sw_slide_arrow" value="" style="endArrow=block;endFill=1;html=1;strokeColor=#82b366;strokeWidth=3;" edge="1" parent="sw_swim">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="150" y="168" as="sourcePoint" />
+            <mxPoint x="300" y="210" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Key insight box -->
+        <mxCell id="sw_insight" value="&lt;b&gt;Key insight:&lt;/b&gt; As each response arrives,&#xa;the window slides forward and a new&#xa;query is immediately sent. The pipeline&#xa;stays full &#8212; no idle time." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;align=left;spacingLeft=14;" vertex="1" parent="sw_swim">
+          <mxGeometry x="560" y="60" width="270" height="110" as="geometry" />
+        </mxCell>
+
+        <!-- Mini legend -->
+        <mxCell id="sw_leg_y" value="" style="rounded=0;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="sw_swim">
+          <mxGeometry x="560" y="200" width="28" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="sw_leg_yt" value="In-flight (sent, awaiting response)" style="text;html=1;fontSize=12;align=left;" vertex="1" parent="sw_swim">
+          <mxGeometry x="596" y="197" width="260" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="sw_leg_g" value="" style="rounded=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="sw_swim">
+          <mxGeometry x="560" y="230" width="28" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="sw_leg_gt" value="Received (confirmed)" style="text;html=1;fontSize=12;align=left;" vertex="1" parent="sw_swim">
+          <mxGeometry x="596" y="227" width="230" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="sw_leg_gr" value="" style="rounded=0;html=1;fillColor=#f5f5f5;strokeColor=#CCCCCC;" vertex="1" parent="sw_swim">
+          <mxGeometry x="560" y="260" width="28" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="sw_leg_grt" value="Not yet sent" style="text;html=1;fontSize=12;align=left;" vertex="1" parent="sw_swim">
+          <mxGeometry x="596" y="257" width="200" height="24" as="geometry" />
+        </mxCell>
+
+        <!-- Performance comparison -->
+        <mxCell id="sw_perf" value="&lt;b&gt;Performance (10 MB file)&lt;/b&gt;" style="swimlane;startSize=30;fillColor=#f5f5f5;strokeColor=#666666;fontSize=14;html=1;" vertex="1" parent="sw_swim">
+          <mxGeometry x="560" y="310" width="270" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="sw_perf_seq" value="dig sequential:  ~17 min  (10 KB/s)" style="text;html=1;fontSize=13;fontColor=#999999;align=left;" vertex="1" parent="sw_perf">
+          <mxGeometry x="14" y="38" width="250" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="sw_perf_par" value="dig parallel x10:  ~3.5 min  (50 KB/s)" style="text;html=1;fontSize=13;fontColor=#666666;align=left;" vertex="1" parent="sw_perf">
+          <mxGeometry x="14" y="66" width="250" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="sw_perf_async" value="&lt;b&gt;Python async:  12 sec  (860 KB/s)&lt;/b&gt;" style="text;html=1;fontSize=13;fontColor=#82b366;align=left;" vertex="1" parent="sw_perf">
+          <mxGeometry x="14" y="94" width="250" height="24" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== RIGHT: OUT-OF-ORDER REASSEMBLY ==================== -->
+        <mxCell id="ooo_swim" value="&lt;b&gt;Out-of-Order Reassembly&lt;/b&gt;" style="swimlane;startSize=40;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=16;html=1;" vertex="1" parent="1">
+          <mxGeometry x="960" y="90" width="520" height="470" as="geometry" />
+        </mxCell>
+
+        <!-- Incoming responses -->
+        <mxCell id="ooo_in_lbl" value="&lt;b&gt;DNS responses arrive:&lt;/b&gt;" style="text;html=1;fontSize=14;fontColor=#333333;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="20" y="55" width="250" height="26" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ooo_p1" value="&lt;b&gt;42&lt;/b&gt;.in.cc.com&#xa;&#8594; &lt;i&gt;base64 chunk&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="20" y="90" width="150" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="ooo_p2" value="&lt;b&gt;3&lt;/b&gt;.in.cc.com&#xa;&#8594; &lt;i&gt;base64 chunk&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="185" y="90" width="150" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="ooo_p3" value="&lt;b&gt;17&lt;/b&gt;.in.cc.com&#xa;&#8594; &lt;i&gt;base64 chunk&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="350" y="90" width="150" height="45" as="geometry" />
+        </mxCell>
+
+        <!-- Extract step -->
+        <mxCell id="ooo_extract" value="&lt;b&gt;Extract chunk index from qname&lt;/b&gt;&#xa;qname.split('.')[0] &#8594; integer index" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="60" y="175" width="380" height="50" as="geometry" />
+        </mxCell>
+
+        <!-- Arrows to extract -->
+        <mxCell id="e_p1_ext" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#82b366;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.25;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="ooo_swim" source="ooo_p1" target="ooo_extract">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_p2_ext" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#82b366;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="ooo_swim" source="ooo_p2" target="ooo_extract">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_p3_ext" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#82b366;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.75;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="ooo_swim" source="ooo_p3" target="ooo_extract">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Reassembly buffer label -->
+        <mxCell id="ooo_buf_lbl" value="&lt;b&gt;Reassembly buffer&lt;/b&gt; (indexed by chunk number):" style="text;html=1;fontSize=13;fontColor=#333333;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="20" y="265" width="400" height="26" as="geometry" />
+        </mxCell>
+
+        <!-- Buffer headers -->
+        <mxCell id="buf_h0" value="[0]" style="text;html=1;fontSize=11;fontColor=#666666;align=center;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="20" y="295" width="40" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="buf_h1" value="[1]" style="text;html=1;fontSize=11;fontColor=#666666;align=center;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="68" y="295" width="40" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="buf_h2" value="[2]" style="text;html=1;fontSize=11;fontColor=#666666;align=center;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="116" y="295" width="40" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="buf_h3" value="[3]" style="text;html=1;fontSize=11;fontColor=#666666;align=center;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="164" y="295" width="40" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="buf_hdots" value="..." style="text;html=1;fontSize=13;fontColor=#666666;align=center;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="212" y="295" width="40" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="buf_h17" value="[17]" style="text;html=1;fontSize=11;fontColor=#666666;align=center;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="260" y="295" width="40" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="buf_hdots2" value="..." style="text;html=1;fontSize=13;fontColor=#666666;align=center;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="308" y="295" width="40" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="buf_h42" value="[42]" style="text;html=1;fontSize=11;fontColor=#666666;align=center;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="356" y="295" width="40" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="buf_hdots3" value="..." style="text;html=1;fontSize=13;fontColor=#666666;align=center;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="404" y="295" width="40" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="buf_hN" value="[N]" style="text;html=1;fontSize=11;fontColor=#666666;align=center;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="452" y="295" width="40" height="20" as="geometry" />
+        </mxCell>
+
+        <!-- Buffer cells -->
+        <mxCell id="buf_0" value="" style="rounded=0;html=1;fillColor=#EEEEEE;strokeColor=#CCCCCC;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="20" y="318" width="40" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="buf_1" value="" style="rounded=0;html=1;fillColor=#EEEEEE;strokeColor=#CCCCCC;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="68" y="318" width="40" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="buf_2" value="" style="rounded=0;html=1;fillColor=#EEEEEE;strokeColor=#CCCCCC;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="116" y="318" width="40" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="buf_3" value="&#10004;" style="rounded=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#82b366;fontSize=16;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="164" y="318" width="40" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="buf_dots" value="" style="rounded=0;html=1;fillColor=#EEEEEE;strokeColor=#CCCCCC;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="212" y="318" width="40" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="buf_17" value="&#10004;" style="rounded=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#82b366;fontSize=16;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="260" y="318" width="40" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="buf_dots2" value="" style="rounded=0;html=1;fillColor=#EEEEEE;strokeColor=#CCCCCC;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="308" y="318" width="40" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="buf_42" value="&#10004;" style="rounded=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#82b366;fontSize=16;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="356" y="318" width="40" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="buf_dots3" value="" style="rounded=0;html=1;fillColor=#EEEEEE;strokeColor=#CCCCCC;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="404" y="318" width="40" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="buf_N" value="" style="rounded=0;html=1;fillColor=#EEEEEE;strokeColor=#CCCCCC;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="452" y="318" width="40" height="34" as="geometry" />
+        </mxCell>
+
+        <!-- Arrow from extract to buffer -->
+        <mxCell id="e_ext_buf" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#9673a6;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" edge="1" parent="ooo_swim" source="ooo_extract">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="250" y="290" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Final output -->
+        <mxCell id="ooo_final_lbl" value="&lt;b&gt;When all slots filled:&lt;/b&gt; concatenate in order &#8594; base64 decode &#8594; payload.bin" style="text;html=1;fontSize=13;fontColor=#333333;" vertex="1" parent="ooo_swim">
+          <mxGeometry x="20" y="370" width="480" height="26" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== RETRY ON LOSS ==================== -->
+        <mxCell id="retry_swim" value="&lt;b&gt;Packet Loss &amp;amp; Retry&lt;/b&gt;" style="swimlane;startSize=40;fillColor=#f8cecc;strokeColor=#b85450;fontSize=16;html=1;" vertex="1" parent="1">
+          <mxGeometry x="960" y="600" width="520" height="290" as="geometry" />
+        </mxCell>
+
+        <!-- Step 1: Query sent -->
+        <mxCell id="rt_q" value="Query #247 sent" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;" vertex="1" parent="retry_swim">
+          <mxGeometry x="20" y="60" width="140" height="45" as="geometry" />
+        </mxCell>
+
+        <!-- Step 2: Lost -->
+        <mxCell id="rt_lost" value="&#10060; UDP packet lost&#xa;(no response)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=13;" vertex="1" parent="retry_swim">
+          <mxGeometry x="200" y="60" width="160" height="45" as="geometry" />
+        </mxCell>
+
+        <!-- Arrow q to lost -->
+        <mxCell id="e_rt_ql" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#b85450;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="retry_swim" source="rt_q" target="rt_lost">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Step 3: Timeout detected -->
+        <mxCell id="rt_timeout" value="Timeout (1s)&#xa;No response in&#xa;in_flight set" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=13;" vertex="1" parent="retry_swim">
+          <mxGeometry x="20" y="145" width="140" height="60" as="geometry" />
+        </mxCell>
+
+        <!-- Arrow lost to timeout -->
+        <mxCell id="e_rt_lt" value="detected" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#666666;dashed=1;fontSize=11;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="retry_swim" source="rt_lost" target="rt_timeout">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="280" y="120" />
+              <mxPoint x="90" y="120" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Step 4: Retry -->
+        <mxCell id="rt_retry" value="Re-send query #247&#xa;(max 5 retries)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;" vertex="1" parent="retry_swim">
+          <mxGeometry x="200" y="145" width="160" height="60" as="geometry" />
+        </mxCell>
+
+        <!-- Arrow timeout to retry -->
+        <mxCell id="e_rt_tr" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#d6b656;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="retry_swim" source="rt_timeout" target="rt_retry">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Step 5: Success -->
+        <mxCell id="rt_ok" value="&#10004; Response&#xa;received" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;fontStyle=1;" vertex="1" parent="retry_swim">
+          <mxGeometry x="400" y="145" width="100" height="60" as="geometry" />
+        </mxCell>
+
+        <!-- Arrow retry to success -->
+        <mxCell id="e_rt_rs" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#82b366;flowAnimation=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="retry_swim" source="rt_retry" target="rt_ok">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Retry note -->
+        <mxCell id="rt_note" value="UDP is unreliable: packets can be dropped by the network or overwhelmed resolvers.&#xa;The sliding window limits in-flight queries to avoid flooding, and retries fill the gaps." style="text;html=1;fontSize=12;fontColor=#666666;fontStyle=2;align=left;" vertex="1" parent="retry_swim">
+          <mxGeometry x="20" y="230" width="480" height="45" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

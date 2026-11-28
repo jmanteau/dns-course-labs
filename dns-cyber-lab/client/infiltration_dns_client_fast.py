@@ -135,65 +135,86 @@ def main():
     total = int(result[1])
     print(f"Total chunks: {total}")
 
-    # --- Step 2: fire all queries with windowed flow control ---
-    # Send in bursts with brief pauses to avoid flooding the socket buffer
-    BURST = 500
+    # --- Step 2 & 3: sliding-window send + receive ---
+    # Keep at most WINDOW queries in flight.  Send and drain concurrently so
+    # intermediate resolvers are never overwhelmed, while still staying busy.
+    WINDOW = 100
+    MAX_RETRIES = 5
+
     start = time.time()
-    for i in range(total):
-        sock.sendto(build_query(f"{i}.{subdomain}", qid=i % 65536), dest)
-        if (i + 1) % BURST == 0:
-            time.sleep(0.001)  # yield to let the kernel flush
+    chunks = {}          # idx → txt
+    retries = {}         # idx → count
+    next_to_send = 0     # next chunk index to send for the first time
+    in_flight = set()    # indices we've sent but not yet received
 
-    send_elapsed = time.time() - start
-    print(f"Sent {total} queries in {send_elapsed:.2f}s")
+    def drain():
+        """Collect every response already queued on the socket."""
+        while True:
+            try:
+                data, _ = sock.recvfrom(4096)
+            except BlockingIOError:
+                break
+            result = parse_txt_response(data)
+            if result is None:
+                continue
+            qname, txt = result
+            prefix = qname.split(".")[0]
+            if prefix.isdigit():
+                idx = int(prefix)
+                if idx not in chunks:
+                    chunks[idx] = txt
+                    in_flight.discard(idx)
 
-    # --- Step 3: collect responses as they arrive (out-of-order OK) ---
-    chunks = {}
-    retries = {}
-    max_retries = 5
-    timeout = 10.0
-    last_progress = time.time()
+    def send_one(idx):
+        """Send a query for chunk idx."""
+        sock.sendto(build_query(f"{idx}.{subdomain}", qid=idx % 65536), dest)
+        in_flight.add(idx)
 
     while len(chunks) < total:
-        remaining = timeout - (time.time() - last_progress)
-        if remaining <= 0:
-            # Retry missing chunks
-            missing = [i for i in range(total) if i not in chunks]
-            retryable = [i for i in missing if retries.get(i, 0) < max_retries]
-            if not retryable:
-                print(f"Error: {len(missing)} chunks lost after {max_retries} retries")
-                sys.exit(1)
-            print(f"Retrying {len(retryable)} missing chunks...")
-            for i in retryable:
-                sock.sendto(build_query(f"{i}.{subdomain}", qid=i % 65536), dest)
-                retries[i] = retries.get(i, 0) + 1
-                if retries[i] % BURST == 0:
-                    time.sleep(0.001)
-            last_progress = time.time()
-            continue
+        # Fill the window with new queries
+        while len(in_flight) < WINDOW and next_to_send < total:
+            send_one(next_to_send)
+            next_to_send += 1
 
-        ready, _, _ = select.select([sock], [], [], min(remaining, 0.5))
+        # Wait briefly for responses, then drain
+        ready, _, _ = select.select([sock], [], [], 0.05)
         if ready:
-            # Drain all available packets in one go
-            while True:
-                try:
-                    data, _ = sock.recvfrom(4096)
-                except BlockingIOError:
-                    break
-                result = parse_txt_response(data)
-                if result is None:
-                    continue  # skip malformed responses
-                qname, txt = result
-                prefix = qname.split(".")[0]
-                if prefix.isdigit():
-                    idx = int(prefix)
-                    if idx not in chunks:
-                        chunks[idx] = txt
-                        last_progress = time.time()
-                        done = len(chunks)
-                        if done % 1000 == 0 or done == total:
-                            elapsed = time.time() - start
-                            print(f"  {done}/{total}  ({elapsed:.2f}s)")
+            drain()
+
+        # Progress reporting
+        done = len(chunks)
+        if done % 1000 == 0 and done > 0:
+            elapsed = time.time() - start
+            print(f"  {done}/{total}  ({elapsed:.2f}s)")
+
+        # If window is drained and we've sent everything, retry missing
+        if next_to_send >= total and not in_flight:
+            missing = [i for i in range(total) if i not in chunks]
+            if not missing:
+                break
+            retryable = [i for i in missing if retries.get(i, 0) < MAX_RETRIES]
+            if not retryable:
+                print(f"Error: {len(missing)} chunks lost after {MAX_RETRIES} retries")
+                sys.exit(1)
+            print(f"  Retrying {len(retryable)} missing chunks...")
+            for i in retryable:
+                send_one(i)
+                retries[i] = retries.get(i, 0) + 1
+
+        # If we sent everything but in_flight is stale, give it a moment
+        if next_to_send >= total and in_flight:
+            ready, _, _ = select.select([sock], [], [], 1.0)
+            if ready:
+                drain()
+            else:
+                # Timeout — treat remaining in-flight as lost, retry them
+                lost = list(in_flight)
+                in_flight.clear()
+                retryable = [i for i in lost if retries.get(i, 0) < MAX_RETRIES]
+                if retryable:
+                    for i in retryable:
+                        send_one(i)
+                        retries[i] = retries.get(i, 0) + 1
 
     elapsed = time.time() - start
 
