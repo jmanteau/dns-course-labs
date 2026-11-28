@@ -1,8 +1,12 @@
+import argparse
+import copy
 import logging
 import math
+import sys
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
-from typing import Dict, List
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
 
 import tldextract
 import yaml
@@ -553,40 +557,105 @@ def score_domain(
     return score
 
 
-if __name__ == "__main__":
-    # Configuration
-    dns_log_file = "var/log/dnslog.txt"
-    threshold_score = 4.5  # Adjust this threshold
+DEFAULT_CONFIG = Path(__file__).resolve().parent / "analysis_config.yaml"
 
-    # Thresholds and directions for indicators
+
+def load_config(path: Path) -> Dict:
+    """Loads the YAML settings file (see analysis_config.yaml for its layout)."""
+    with open(path, "r") as file:
+        return yaml.safe_load(file)
+
+
+def config_to_scoring(config: Dict) -> Tuple[Dict[str, Dict], Dict[str, float]]:
+    """Splits the metrics section into the thresholds and weights used by score_domain."""
     thresholds = {
-        "entropy": {"value": 4.0, "direction": "greater"},
-        "non_letter_ratio": {"value": 0.3, "direction": "greater"},
-        "hex_char_ratio": {"value": 0.5, "direction": "greater"},
-        "vowel_ratio": {"value": 0.3, "direction": "less"},
-        "n_gram_2": {"value": 10.0, "direction": "less"},
-        "gini_index": {"value": 0.9, "direction": "greater"},
-        "classification_error": {"value": 0.85, "direction": "greater"},
-        "number_of_labels": {"value": 3, "direction": "greater"},
-        "average_interval": {"value": 5.0, "direction": "less"},
-        "payload_size": {"value": 50, "direction": "greater"},
+        key: {"value": metric["threshold"], "direction": metric["direction"]}
+        for key, metric in config["metrics"].items()
     }
+    weights = {key: metric["weight"] for key, metric in config["metrics"].items()}
+    return thresholds, weights
 
-    # Weights for each indicator in the scoring function
-    weights = {
-        "entropy": 1.5,
-        "non_letter_ratio": 0.8,
-        "hex_char_ratio": 0.8,
-        "vowel_ratio": 1.0,
-        "n_gram_2": 0.9,
-        "gini_index": 1.0,
-        "classification_error": 0.5,
-        "number_of_labels": 1.1,
-        "average_interval": 1.1,
-        "payload_size": 2.0,
-    }
 
-    # Parse DNS logs
+def build_parser(config: Dict, config_path: Path) -> argparse.ArgumentParser:
+    """Builds the command line, with one --<metric>-threshold/--<metric>-weight pair per metric."""
+    parser = argparse.ArgumentParser(
+        description=(
+            "Score DNS names for signs of C2 tunnelling. Each metric that crosses "
+            "its threshold adds its weight to the FQDN's score; an FQDN is flagged "
+            "when its score >= the score threshold. Values come from the config "
+            "file; flags override them."
+        ),
+    )
+    parser.add_argument(
+        "--config",
+        default=str(DEFAULT_CONFIG),
+        help=f"YAML settings file (default: {DEFAULT_CONFIG})",
+    )
+    parser.add_argument(
+        "--log-file",
+        help=f"dnstap YAML log to analyse (default from config: {config['log_file']})",
+    )
+    parser.add_argument(
+        "--threshold-score",
+        type=float,
+        help=f"score needed to flag an FQDN (default: {config['threshold_score']})",
+    )
+    parser.add_argument(
+        "--dump-config",
+        action="store_true",
+        help="print the merged settings as YAML and exit; save it, edit it, pass it back with --config",
+    )
+    group = parser.add_argument_group(
+        f"metrics (defaults from {config_path})",
+        "The direction (> or <) of each metric is set in the config file only.",
+    )
+    for key, metric in config["metrics"].items():
+        flag = key.replace("_", "-")
+        arrow = ">" if metric["direction"] == "greater" else "<"
+        group.add_argument(
+            f"--{flag}-threshold",
+            dest=f"{key}_threshold",
+            type=float,
+            metavar="X",
+            help=f"{metric['description']} Crosses when value {arrow} X (default: {metric['threshold']}).",
+        )
+        group.add_argument(
+            f"--{flag}-weight",
+            dest=f"{key}_weight",
+            type=float,
+            metavar="W",
+            help=f"Score added when {key} crosses (default: {metric['weight']}).",
+        )
+    return parser
+
+
+def merge_args(config: Dict, args: argparse.Namespace, config_path: Path) -> Dict:
+    """Applies command-line overrides on top of the config file."""
+    merged = copy.deepcopy(config)
+    if args.log_file:
+        merged["log_file"] = str(Path(args.log_file).resolve())
+    else:
+        # Relative paths in the config are relative to the config file itself.
+        merged["log_file"] = str((config_path.parent / config["log_file"]).resolve())
+    if args.threshold_score is not None:
+        merged["threshold_score"] = args.threshold_score
+    for key, metric in merged["metrics"].items():
+        threshold = getattr(args, f"{key}_threshold")
+        weight = getattr(args, f"{key}_weight")
+        if threshold is not None:
+            metric["threshold"] = threshold
+        if weight is not None:
+            metric["weight"] = weight
+    return merged
+
+
+def run_analysis(
+    dns_log_file: str,
+    thresholds: Dict[str, Dict],
+    weights: Dict[str, float],
+    threshold_score: float,
+) -> None:
+    """Scores every FQDN in the log and prints a report for each SLD with a flagged FQDN."""
     sld_domains = parse_dns_logs(dns_log_file)
 
     # Dictionaries to keep track of metrics and flagged domains per SLD
@@ -628,6 +697,10 @@ if __name__ == "__main__":
         global_avg_metrics[key] = sum(values) / len(values)
 
     # Report
+    max_score = sum(weights.get(key, 1.0) for key in thresholds)
+    print(
+        f"Score threshold: {threshold_score} of a maximum {max_score:g} (sum of the weights)"
+    )
     for sld in sld_flagged_domains.keys():
         flagged_domains = sld_flagged_domains[sld]
         sld_score = 0.0
@@ -656,7 +729,8 @@ if __name__ == "__main__":
             )
         # Print average indicators with comparison to global averages and flag if exceeded thresholds
         print(
-            "Averaged indicators (* is flagged, average value (global average value) :"
+            "Averaged indicators: average value (global average value),"
+            " * when the SLD average crosses the threshold:"
         )
         for key in metric_keys:
             avg_value = sld_avg_metrics[key]
@@ -672,3 +746,28 @@ if __name__ == "__main__":
                     flag = "*"
             print(f"   {key}: {avg_value:.4f} ({global_avg:.4f}){flag}")
         print("-" * 30)
+
+
+def main(argv: Optional[List[str]] = None) -> None:
+    # The metric flags come from the config file, so read --config first.
+    pre_parser = argparse.ArgumentParser(add_help=False)
+    pre_parser.add_argument("--config", default=str(DEFAULT_CONFIG))
+    known, _ = pre_parser.parse_known_args(argv)
+    config_path = Path(known.config)
+    if not config_path.is_file():
+        sys.exit(f"analysis.py: config file not found: {config_path}")
+    config = load_config(config_path)
+
+    args = build_parser(config, config_path).parse_args(argv)
+    config = merge_args(config, args, config_path)
+
+    if args.dump_config:
+        print(yaml.safe_dump(config, sort_keys=False), end="")
+        return
+
+    thresholds, weights = config_to_scoring(config)
+    run_analysis(config["log_file"], thresholds, weights, config["threshold_score"])
+
+
+if __name__ == "__main__":
+    main()

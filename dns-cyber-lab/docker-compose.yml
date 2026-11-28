@@ -30,7 +30,9 @@ services:
     entrypoint: ["/bin/sh", "-c", "/start.sh"]
     volumes:
       - ./client/start.sh:/start.sh
-      - ./shared-data:/shared-data  
+      - ./client/infiltration_dns_client.sh:/infiltration_dns_client.sh
+      - ./client/infiltration_dns_client_fast.py:/infiltration_dns_client_fast.py
+      - ./shared-data:/shared-data
 
   dns_internal:
     image: dns-cyber-lab-bind9:latest
@@ -54,6 +56,7 @@ services:
       - ./dns_internal/start.sh:/start.sh
       - ./shared-data:/shared-data
       - ./dns_internal/analysis.py:/analysis.py
+      - ./dns_internal/analysis_config.yaml:/analysis_config.yaml
     tmpfs:
       - /run/named
     entrypoint: ["/bin/sh", "-c", "/start.sh"]
@@ -127,6 +130,9 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./dns_internal/var/log:/app/dns_logs:ro
       - ./dns_internal/etc/bind:/app/dns_config:ro
+      - ./dns_internal/analysis_config.yaml:/app/analysis_config.yaml:ro
+    environment:
+      - DNS_LOG_DIR=/app/dns_logs
     security_opt:
       - label=disable
     networks:

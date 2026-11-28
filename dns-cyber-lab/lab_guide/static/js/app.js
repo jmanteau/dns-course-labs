@@ -10,6 +10,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Terminal toggle
     document.getElementById('terminal-toggle').addEventListener('click', () => termManager.toggle());
+    document.getElementById('terminal-dock').addEventListener('click', () => termManager.toggleDock());
+    document.getElementById('terminal-fullscreen').addEventListener('click', () => termManager.fullscreen());
 
     // Initialize analysis dashboard
     const analysisDash = new AnalysisDashboard(document.getElementById('analysis-body'));
@@ -76,6 +78,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         document.querySelectorAll('.phase-tab').forEach(t => {
             t.classList.toggle('active', t.dataset.phase === phase);
         });
+
+        // the analysis dashboard is a detection tool: it belongs to the defence phase only
+        document.getElementById('analysis-section').hidden = phase !== 'blue';
 
         const phaseSteps = steps[phase] || [];
         const stepsEl = document.getElementById('steps-list');
@@ -189,11 +194,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 });
 
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
+// escapeHtml is defined in analysis.js, which loads first.
 
 function escapeAttr(text) {
     return text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

@@ -1,4 +1,5 @@
 import base64
+import errno
 import os
 import socket
 import struct
@@ -38,32 +39,55 @@ def handle_request(data, addr, sock, chunks, subdomain, is_tcp=False):
     # Check if the query matches our subdomain pattern
     if qname.endswith(subdomain):
         prefix = qname.split(".")[0]  # Get the prefix (e.g., "1", "2", etc.)
-        if prefix.isdigit():
+        if prefix == "count":
+            chunk_data = str(len(chunks))
+        elif prefix.isdigit():
             index = int(prefix)
             if index < len(chunks):
                 chunk_data = chunks[index]
             else:
                 chunk_data = "EOF"  # Send EOF for the last record
-
-            # Prepare DNS response with the chunk data as TXT
-            reply = DNSRecord(
-                DNSHeader(id=request.header.id, qr=1, aa=1, ra=1), q=request.q
-            )
-            reply.add_answer(RR(qname, rtype=QTYPE.TXT, rdata=TXT(chunk_data), ttl=60))
-            response = reply.pack()
-
-            # Send the response using the appropriate transport
-            if is_tcp:
-                # TCP DNS requires a 2-byte length prefix (RFC 1035 §4.2.2)
-                sock.sendall(struct.pack("!H", len(response)) + response)
-            else:
-                sock.sendto(response, addr)
-
-            print(f"Sent chunk {index} to {addr}: {chunk_data[:50]}...")
         else:
             print(f"Invalid prefix {prefix} in query: {qname}")
+            return
+
+        # Prepare DNS response with the chunk data as TXT
+        # TTL 0 prevents intermediate resolvers from caching (important for count)
+        reply = DNSRecord(
+            DNSHeader(id=request.header.id, qr=1, aa=1, ra=1), q=request.q
+        )
+        reply.add_answer(RR(qname, rtype=QTYPE.TXT, rdata=TXT(chunk_data), ttl=0))
+        response = reply.pack()
+
+        # Send the response using the appropriate transport
+        if is_tcp:
+            # TCP DNS requires a 2-byte length prefix (RFC 1035 §4.2.2)
+            sock.sendall(struct.pack("!H", len(response)) + response)
+        else:
+            sock.sendto(response, addr)
+
+        print(f"Sent {prefix} to {addr}: {chunk_data[:50]}...")
     else:
         print(f"Unknown query: {qname}")
+
+
+PORT_IN_USE_HINT = (
+    "Port 53 is already in use (most likely the Sliver DNS listener from the "
+    "red-team phase). In the Sliver console run 'jobs -K' to free it, then "
+    "re-run this server."
+)
+
+
+def _bind(sock, proto: str):
+    """Bind the socket to 0.0.0.0:53, with a clear message if the port is taken."""
+    try:
+        sock.bind(("0.0.0.0", 53))
+    except OSError as e:
+        if e.errno == errno.EADDRINUSE:
+            print(f"[{proto}] {PORT_IN_USE_HINT}")
+        else:
+            print(f"[{proto}] Could not bind port 53: {e}")
+        sys.exit(1)
 
 
 def udp_server(chunks: List[str], subdomain: str):
@@ -71,7 +95,8 @@ def udp_server(chunks: List[str], subdomain: str):
     Start a UDP DNS server.
     """
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    sock.bind(("0.0.0.0", 53))
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    _bind(sock, "UDP")
     print("UDP DNS server started, listening for incoming queries...")
 
     while True:
@@ -87,7 +112,7 @@ def tcp_server(chunks: List[str], subdomain: str):
     """
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    sock.bind(("0.0.0.0", 53))
+    _bind(sock, "TCP")
     sock.listen(5)
     print("TCP DNS server started, listening for incoming connections...")
 

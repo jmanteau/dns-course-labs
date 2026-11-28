@@ -4,6 +4,114 @@ class TerminalManager {
         this.tabs = [];
         this.activeTab = -1;
         this.expanded = false;
+
+        // Dock position and per-dock size (px), remembered per viewer
+        this.dock = 'right';
+        this.sizes = {};
+        try {
+            this.dock = localStorage.getItem('labTermDock') || 'right';
+            this.sizes = JSON.parse(localStorage.getItem('labTermSize') || '{}');
+        } catch (e) { /* storage unavailable */ }
+        this.applyLayout();
+        window.addEventListener('resize', () => this.applyLayout());
+
+        // One observer refits the active terminal whatever changed its size
+        this.resizeObserver = new ResizeObserver(() => this.fitActive());
+        this.resizeObserver.observe(this.panel.querySelector('.terminal-body'));
+
+        this.initResizer();
+
+        // Chrome on Windows/Linux closes the tab on Ctrl+W before the page sees it
+        window.addEventListener('beforeunload', (e) => {
+            if (this.tabs.some(t => !t.closed)) {
+                e.preventDefault();
+                e.returnValue = '';
+            }
+        });
+
+        document.addEventListener('fullscreenchange', () => {
+            if (document.fullscreenElement !== this.panel && navigator.keyboard && navigator.keyboard.unlock) {
+                navigator.keyboard.unlock();
+            }
+            this.fitActive();
+        });
+    }
+
+    effectiveDock() {
+        return window.innerWidth < 1100 ? 'bottom' : this.dock;
+    }
+
+    defaultSize(dock) {
+        return dock === 'right' ? Math.round(window.innerWidth * 0.45) : Math.round(window.innerHeight * 0.5);
+    }
+
+    clampSize(dock, size) {
+        const max = (dock === 'right' ? window.innerWidth : window.innerHeight) * 0.8;
+        const min = dock === 'right' ? 320 : 150;
+        return Math.round(Math.max(min, Math.min(max, size)));
+    }
+
+    applyLayout() {
+        const dock = this.effectiveDock();
+        document.body.classList.toggle('dock-right', dock === 'right');
+        document.body.classList.toggle('dock-bottom', dock === 'bottom');
+        const size = this.clampSize(dock, this.sizes[dock] || this.defaultSize(dock));
+        document.body.style.setProperty('--term-size', `${size}px`);
+        const dockBtn = document.getElementById('terminal-dock');
+        if (dockBtn) {
+            dockBtn.innerHTML = this.dock === 'right' ? '&#11027;' : '&#9704;';
+            dockBtn.title = this.dock === 'right' ? 'Dock terminal at the bottom' : 'Dock terminal on the right';
+        }
+    }
+
+    setDock(dock) {
+        this.dock = dock;
+        try { localStorage.setItem('labTermDock', dock); } catch (e) { /* storage unavailable */ }
+        this.applyLayout();
+    }
+
+    toggleDock() {
+        this.setDock(this.dock === 'right' ? 'bottom' : 'right');
+    }
+
+    initResizer() {
+        const handle = this.panel.querySelector('.terminal-resizer');
+        if (!handle) return;
+        handle.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            handle.setPointerCapture(e.pointerId);
+            this.panel.classList.add('resizing');
+            const dock = this.effectiveDock();
+            const onMove = (ev) => {
+                const raw = dock === 'right' ? window.innerWidth - ev.clientX : window.innerHeight - ev.clientY;
+                this.sizes[dock] = this.clampSize(dock, raw);
+                document.body.style.setProperty('--term-size', `${this.sizes[dock]}px`);
+            };
+            const onUp = () => {
+                handle.removeEventListener('pointermove', onMove);
+                handle.removeEventListener('pointerup', onUp);
+                this.panel.classList.remove('resizing');
+                try { localStorage.setItem('labTermSize', JSON.stringify(this.sizes)); } catch (e) { /* storage unavailable */ }
+            };
+            handle.addEventListener('pointermove', onMove);
+            handle.addEventListener('pointerup', onUp);
+        });
+    }
+
+    fitActive() {
+        const tab = this.tabs[this.activeTab];
+        if (tab && !tab.closed && tab.fitAddon && this.expanded) tab.fitAddon.fit();
+    }
+
+    async fullscreen() {
+        this.expand();
+        try {
+            await this.panel.requestFullscreen();
+            // Chromium only: lets Ctrl+W/T/N reach the shell while fullscreen
+            if (navigator.keyboard && navigator.keyboard.lock) {
+                await navigator.keyboard.lock(['KeyW', 'KeyT', 'KeyN']);
+            }
+        } catch (e) { /* fullscreen refused */ }
     }
 
     open(containerName) {
@@ -35,6 +143,8 @@ class TerminalManager {
         // Create xterm instance
         const term = new Terminal({
             cursorBlink: true,
+            macOptionIsMeta: true,
+            scrollback: 5000,
             fontSize: 13,
             fontFamily: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace",
             theme: {
@@ -57,7 +167,9 @@ class TerminalManager {
         term.loadAddon(fitAddon);
         term.open(termDiv);
 
-        setTimeout(() => fitAddon.fit(), 50);
+        // Fit once layout has settled, and again once the web font has loaded (it changes cell size)
+        requestAnimationFrame(() => fitAddon.fit());
+        if (document.fonts) document.fonts.ready.then(() => this.fitActive());
 
         tabData.term = term;
         tabData.fitAddon = fitAddon;
@@ -70,6 +182,7 @@ class TerminalManager {
         ws.onopen = () => {
             term.writeln(`\x1b[1;34m--- Connected to ${containerName} ---\x1b[0m\r`);
             // Send initial resize
+            fitAddon.fit();
             const dims = fitAddon.proposeDimensions();
             if (dims) {
                 ws.send(JSON.stringify({ type: 'resize', cols: dims.cols, rows: dims.rows }));
@@ -108,13 +221,6 @@ class TerminalManager {
         this.tabs.push(tabData);
         this.activate(idx);
         this.renderTabs();
-
-        // Refit on window resize
-        const resizeHandler = () => {
-            if (!tabData.closed && this.expanded) fitAddon.fit();
-        };
-        window.addEventListener('resize', resizeHandler);
-        tabData._resizeHandler = resizeHandler;
     }
 
     activate(idx) {
@@ -138,7 +244,6 @@ class TerminalManager {
         if (tab.ws) tab.ws.close();
         if (tab.term) tab.term.dispose();
         if (tab.el) tab.el.remove();
-        if (tab._resizeHandler) window.removeEventListener('resize', tab._resizeHandler);
 
         if (this.activeTab === idx) {
             const nextOpen = this.tabs.findIndex((t, i) => i !== idx && !t.closed);
@@ -156,6 +261,7 @@ class TerminalManager {
         this.expanded = true;
         this.panel.classList.remove('collapsed');
         this.panel.classList.add('expanded');
+        document.body.classList.add('term-open');
         if (this.activeTab >= 0) {
             const tab = this.tabs[this.activeTab];
             if (tab && tab.fitAddon) setTimeout(() => tab.fitAddon.fit(), 100);
@@ -166,6 +272,7 @@ class TerminalManager {
         this.expanded = false;
         this.panel.classList.remove('expanded');
         this.panel.classList.add('collapsed');
+        document.body.classList.remove('term-open');
     }
 
     toggle() {

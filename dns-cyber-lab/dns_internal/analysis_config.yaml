@@ -1,0 +1,115 @@
+# DNS anomaly-detection configuration.
+#
+# Shared by the CLI detector (analysis.py) and the lab-guide dashboard
+# (lab_guide/app.py -> analysis_engine.py). Edit the values here to tune
+# detection once, in one place.
+#
+# For each metric:
+#   threshold   - the value a domain is compared against
+#   direction   - "greater" or "less": which side of the threshold is suspicious
+#   weight      - points added to a domain's score when the threshold is crossed
+#   label       - short name shown in the dashboard
+#   description - what the metric measures and why C2/exfil traffic trips it
+#   min/max/step- slider range in the dashboard
+#
+# A domain's score is the sum of the weights of the metrics it crosses.
+# A domain is flagged when its score reaches threshold_score below.
+
+log_file: /var/log/dnslog.txt
+threshold_score: 4.5
+
+# Dashboard slider ranges for the score threshold and the weights (not used by the CLI).
+score_slider: {min: 0, max: 15, step: 0.5}
+weight_slider: {min: 0, max: 3, step: 0.1}
+
+metrics:
+  entropy:
+    threshold: 4.0
+    direction: greater
+    weight: 1.5
+    label: Entropy
+    description: "Shannon entropy of the name. Random-looking C2 subdomains score high."
+    min: 0
+    max: 6
+    step: 0.1
+  non_letter_ratio:
+    threshold: 0.3
+    direction: greater
+    weight: 0.8
+    label: Non-letter ratio
+    description: "Fraction of characters that are not letters. Encoded payloads carry many digits and symbols."
+    min: 0
+    max: 1
+    step: 0.05
+  hex_char_ratio:
+    threshold: 0.5
+    direction: greater
+    weight: 0.8
+    label: Hex char ratio
+    description: "Fraction of hex characters (0-9, a-f). Hex-encoded data scores high."
+    min: 0
+    max: 1
+    step: 0.05
+  vowel_ratio:
+    threshold: 0.3
+    direction: less
+    weight: 1.0
+    label: Vowel ratio
+    description: "Fraction of vowels. Human words have vowels; machine-generated names rarely do, so a LOW value is suspicious."
+    min: 0
+    max: 1
+    step: 0.05
+  n_gram_2:
+    threshold: 10.0
+    direction: less
+    weight: 0.9
+    label: N-gram (2)
+    description: "Average frequency of 2-letter sequences against common English. Gibberish scores low, so a LOW value is suspicious."
+    min: 0
+    max: 50
+    step: 1
+  gini_index:
+    threshold: 0.9
+    direction: greater
+    weight: 1.0
+    label: Gini index
+    description: "Inequality of the character distribution. Uniform random strings score high."
+    min: 0
+    max: 1
+    step: 0.01
+  classification_error:
+    threshold: 0.85
+    direction: greater
+    weight: 0.5
+    label: Classification err
+    description: "Classification error of the character distribution; another measure of randomness."
+    min: 0
+    max: 1
+    step: 0.01
+  number_of_labels:
+    threshold: 3
+    direction: greater
+    weight: 1.1
+    label: Label count
+    description: "Number of dot-separated labels. DNS tunneling uses deep subdomains."
+    min: 1
+    max: 10
+    step: 1
+  average_interval:
+    threshold: 5.0
+    direction: less
+    weight: 1.1
+    label: Avg interval (s)
+    description: "Average seconds between queries to the domain. Automated beaconing is fast, so a LOW value is suspicious."
+    min: 0
+    max: 30
+    step: 0.5
+  payload_size:
+    threshold: 50
+    direction: greater
+    weight: 2.0
+    label: Payload size (B)
+    description: "Byte length of the query name. Data exfiltration packs bytes into long names."
+    min: 0
+    max: 255
+    step: 5

@@ -55,7 +55,9 @@ class DockerManager:
         container = self.get_container(container_name)
         exec_id = self.client.api.exec_create(
             container.id,
-            "/bin/sh",
+            # Prefer bash for readline (history, Tab, Ctrl+W); dash on Debian has none.
+            ["/bin/sh", "-c", "command -v bash >/dev/null 2>&1 && exec bash -l || exec sh -l"],
+            environment={"TERM": "xterm-256color"},
             stdin=True,
             tty=True,
             stdout=True,

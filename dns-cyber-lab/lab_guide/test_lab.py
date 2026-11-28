@@ -15,9 +15,13 @@ Prerequisite: `make up` from dns-cyber-lab/
 """
 
 import re
+import subprocess
+import sys
 import time
+from pathlib import Path
 
 import pytest
+import yaml
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────
@@ -541,3 +545,139 @@ class TestLabGuideAPI:
             DEFAULT_THRESHOLDS.copy(), DEFAULT_WEIGHTS.copy(), 4.5
         )
         assert "results" in results or isinstance(results, dict)
+
+
+# ── 5. Analysis scoring, offline (no Docker needed) ─────────────────────────
+
+ANALYSIS_SCRIPT = Path(__file__).parent.parent / "dns_internal" / "analysis.py"
+C2_SLD = "tunnel-test.com."
+LEGIT_SLD = "example.com."
+
+
+def _dnstap_query(name: str, when: str) -> str:
+    return (
+        "---\n"
+        "type: MESSAGE\n"
+        "message:\n"
+        "  type: CLIENT_QUERY\n"
+        f"  query_time: '{when}'\n"
+        "  query_message_data:\n"
+        "    QUESTION_SECTION:\n"
+        f"      - {name} IN A\n"
+    )
+
+
+@pytest.fixture
+def dnslog_dir(tmp_path):
+    """A small dnslog.txt: hex-encoded tunnel names plus ordinary ones."""
+    docs = []
+    for i in range(8):
+        chunk = f"{i:02x}9f3a7c1e5b8d2f60a4c9e1b7d3f5a8c2e"
+        name = f"{chunk}.{chunk[::-1]}.{i}a7f.data.{C2_SLD}"
+        docs.append(_dnstap_query(name, f"2026-01-01T00:00:{i:02d}Z"))
+    for i, host in enumerate(["www", "mail", "shop"]):
+        for t in (0, 30):
+            docs.append(_dnstap_query(f"{host}.{LEGIT_SLD}", f"2026-01-01T00:0{i + 1}:{t:02d}Z"))
+    (tmp_path / "dnslog.txt").write_text("".join(docs))
+    return tmp_path
+
+
+@pytest.fixture
+def loaded_engine(dnslog_dir):
+    from analysis_engine import AnalysisEngine
+
+    engine = AnalysisEngine(str(dnslog_dir))
+    assert engine.parse_logs(force=True)
+    return engine
+
+
+class TestAnalysisOffline:
+    """Config loading and scoring, against a synthetic log in a temp dir."""
+
+    @pytest.fixture
+    def http(self, loaded_engine):
+        import app as app_module
+        from fastapi.testclient import TestClient
+
+        # No `with`: the lifespan would connect to Docker.
+        app_module.analysis = loaded_engine
+        return TestClient(app_module.app)
+
+    def test_yaml_defaults_match_original_values(self):
+        from app import DEFAULT_THRESHOLDS, DEFAULT_WEIGHTS
+
+        assert len(DEFAULT_THRESHOLDS) == 10
+        assert DEFAULT_THRESHOLDS["entropy"] == {"value": 4.0, "direction": "greater"}
+        assert DEFAULT_THRESHOLDS["vowel_ratio"] == {"value": 0.3, "direction": "less"}
+        assert DEFAULT_WEIGHTS["payload_size"] == 2.0
+        assert sum(DEFAULT_WEIGHTS.values()) == pytest.approx(10.7)
+
+    def test_config_endpoint(self, http):
+        cfg = http.get("/api/analysis/config").json()
+        assert cfg["threshold_score"] == 4.5
+        assert len(cfg["metrics"]) == 10
+        for m in cfg["metrics"].values():
+            assert {"label", "description", "threshold", "direction", "weight", "min", "max", "step"} <= m.keys()
+        assert "score_slider" in cfg and "weight_slider" in cfg
+
+    def test_score_all_contributions_add_up(self, loaded_engine):
+        from app import DEFAULT_THRESHOLDS, DEFAULT_WEIGHTS
+
+        res = loaded_engine.score_all(DEFAULT_THRESHOLDS, DEFAULT_WEIGHTS, 4.5)
+        assert res["max_possible_score"] == pytest.approx(10.7)
+        rows = {r["sld"]: r for r in res["results"]}
+        assert C2_SLD in rows and LEGIT_SLD not in rows
+        c2 = rows[C2_SLD]
+        assert c2["max_fqdn_score"] >= 4.5
+        assert sum(c2["contributions"].values()) == pytest.approx(c2["score"], abs=0.05)
+
+    def test_run_uses_request_values(self, http):
+        from app import DEFAULT_THRESHOLDS, DEFAULT_WEIGHTS
+
+        body = {"thresholds": DEFAULT_THRESHOLDS, "weights": DEFAULT_WEIGHTS}
+        strict = http.post("/api/analysis/run", json={**body, "threshold_score": 99}).json()
+        assert strict["results"] == []
+        default = http.post("/api/analysis/run", json={**body, "threshold_score": 4.5}).json()
+        assert [r["sld"] for r in default["results"]] == [C2_SLD]
+
+    def test_missing_logs_error_names_the_path(self, tmp_path):
+        import app as app_module
+        from analysis_engine import AnalysisEngine
+        from fastapi.testclient import TestClient
+
+        app_module.analysis = AnalysisEngine(str(tmp_path))
+        r = TestClient(app_module.app).post("/api/analysis/run", json={}).json()
+        assert str(tmp_path / "dnslog.txt") in r["error"]
+
+    def _cli(self, *args):
+        pytest.importorskip("rich")
+        return subprocess.run(
+            [sys.executable, str(ANALYSIS_SCRIPT), *args],
+            capture_output=True, text=True, timeout=120,
+        )
+
+    def test_cli_flags_override_yaml(self, dnslog_dir):
+        log = str(dnslog_dir / "dnslog.txt")
+        default = self._cli("--log-file", log)
+        assert default.returncode == 0, default.stderr
+        assert f"SLD: {C2_SLD}" in default.stdout
+        strict = self._cli("--log-file", log, "--threshold-score", "99")
+        assert strict.returncode == 0, strict.stderr
+        assert "SLD:" not in strict.stdout
+
+    def test_cli_dump_config_round_trip(self, tmp_path):
+        dumped = self._cli("--dump-config", "--entropy-weight", "2.5")
+        assert dumped.returncode == 0, dumped.stderr
+        saved = tmp_path / "tuned.yaml"
+        saved.write_text(dumped.stdout)
+        again = self._cli("--config", str(saved), "--dump-config")
+        assert yaml.safe_load(again.stdout) == yaml.safe_load(dumped.stdout)
+        assert yaml.safe_load(again.stdout)["metrics"]["entropy"]["weight"] == 2.5
+
+    def test_cli_and_engine_flag_the_same_slds(self, dnslog_dir, loaded_engine):
+        from app import DEFAULT_THRESHOLDS, DEFAULT_WEIGHTS
+
+        out = self._cli("--log-file", str(dnslog_dir / "dnslog.txt")).stdout
+        cli_slds = set(re.findall(r"^SLD: (\S+)$", out, re.M))
+        res = loaded_engine.score_all(DEFAULT_THRESHOLDS, DEFAULT_WEIGHTS, 4.5)
+        assert cli_slds == {r["sld"] for r in res["results"]}

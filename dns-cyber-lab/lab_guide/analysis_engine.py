@@ -225,12 +225,16 @@ class AnalysisEngine:
             sld_fqdns = list(domains.keys())
             sld_scores = []
             flagged = []
+            crossed_counts: Dict[str, int] = defaultdict(int)
             for fqdn in sld_fqdns:
                 m = self._fqdn_metrics[fqdn]
                 s = score_domain(m, thresholds, weights)
                 sld_scores.append(s)
                 if s >= threshold_score:
                     flagged.append(fqdn)
+                for key, threshold_info in thresholds.items():
+                    if key in m and _is_flagged(m[key], threshold_info):
+                        crossed_counts[key] += 1
             if not flagged:
                 continue
             avg_score = sum(sld_scores) / len(sld_scores)
@@ -238,17 +242,22 @@ class AnalysisEngine:
             for key in next(iter(self._fqdn_metrics.values())).keys():
                 vals = [self._fqdn_metrics[f][key] for f in sld_fqdns]
                 avg_metrics[key] = sum(vals) / len(vals)
+            # Average weight each metric added per FQDN: these sum to the SLD score.
+            contributions = {
+                key: round(weights.get(key, 1.0) * count / len(sld_fqdns), 2)
+                for key, count in crossed_counts.items()
+            }
             sld_results.append({
                 "sld": sld,
                 "score": round(avg_score, 2),
+                "max_fqdn_score": round(max(sld_scores), 2),
                 "flagged_count": len(flagged),
                 "total_fqdns": len(sld_fqdns),
                 "flagged_fqdns": flagged[:20],
                 "avg_metrics": {k: round(v, 4) for k, v in avg_metrics.items()},
-                "threshold_flags": {
-                    k: _is_flagged(avg_metrics.get(k, 0), thresholds.get(k, {}))
-                    for k in avg_metrics
-                },
+                "contributions": dict(
+                    sorted(contributions.items(), key=lambda kv: kv[1], reverse=True)
+                ),
             })
         sld_results.sort(key=lambda x: x["score"], reverse=True)
         return {
@@ -256,4 +265,7 @@ class AnalysisEngine:
             "global_averages": {k: round(v, 4) for k, v in global_avg.items()},
             "total_domains_analyzed": len(self._fqdn_metrics),
             "threshold_score": threshold_score,
+            "max_possible_score": round(
+                sum(weights.get(k, 1.0) for k in thresholds), 2
+            ),
         }

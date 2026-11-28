@@ -3,7 +3,7 @@
 FROM public.ecr.aws/docker/library/alpine:3.20
 
 RUN apk add --no-cache bind bind-tools tcpdump iproute2 \
-    fstrm-utils protobuf-c python3 py3-pip vim && \
+    fstrm-utils protobuf-c python3 py3-pip vim gcompat bash bash-completion && \
     pip install --no-cache-dir --break-system-packages rich tldextract pyyaml && \
     mkdir -p /var/cache/bind /var/lib/bind /var/run/named /var/log && \
     chown -R named:named /var/cache/bind /var/lib/bind /var/run/named /var/log /etc/bind && \

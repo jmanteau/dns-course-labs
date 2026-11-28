@@ -36,9 +36,12 @@ You need Docker and the lab files. These steps are for Windows with MobaXterm. O
 
    # If you're using the portable version of MobaXterm:
    Add-MpPreference -ExclusionPath "C:\Users\admin\AppData\Local\Temp\Mxt243"
+
+   # Exclude the lab's shared-data folder (where implant binaries are saved):
+   Add-MpPreference -ExclusionPath "C:\Users\admin\dns-course-labs\dns-cyber-lab\shared-data"
    ```
 
-   The path of the portable version may change between versions of MobaXterm.
+   The path of the portable version may change between versions of MobaXterm. Adjust the `shared-data` exclusion path to match where you cloned the repository.
 
 3. **Install make, unzip and git** in MobaXterm:
 
@@ -67,7 +70,7 @@ You need Docker and the lab files. These steps are for Windows with MobaXterm. O
 If something goes wrong on Windows:
 
 - **Docker Desktop asks to share files.** Accept, then run `make up` again. You may have to repeat this a few times.
-- **A `make ..._shell` command fails.** Run the Docker command printed at the top of the error message instead. Or put `winpty` in front of the make command, for example `winpty make c2_server_shell` instead of `make c2_server_shell`.
+- **A `make ..._shell` command fails.** Open the shell with Docker directly: `docker exec -it <container> /bin/sh` (`/bin/bash` for `c2_server`), for example `docker exec -it client /bin/sh`. If that also fails, put `winpty` in front of the command, for example `winpty docker exec -it client /bin/sh` or `winpty make client_shell`.
 
 ## What the lab contains
 
@@ -92,6 +95,8 @@ Before you start, check that the containers run and that DNS resolution works.
    ```bash
    make client_shell
    ```
+
+   If `make client_shell` fails, run `docker exec -it client /bin/sh` instead.
 
 2. Resolve a name:
 
@@ -145,6 +150,8 @@ In this part you are the attacker. You will see how DNS can carry a hidden commu
    make c2_server_shell
    ```
 
+   If `make c2_server_shell` fails, run `docker exec -it c2_server /bin/bash` instead.
+
 2. Start the Sliver client by typing `sliver`. You should see the Sliver banner:
 
    ```bash
@@ -172,7 +179,7 @@ In this part you are the attacker. You will see how DNS can carry a hidden commu
 To communicate over DNS, start a DNS listener on the attacker's domain, given as a fully qualified domain name (FQDN):
 
 ```bash
-sliver > dns --domains s.commandcontrol.com   --lport 53 -D -c
+sliver > dns --domains s.commandcontrol.com --lport 53
 
 [*] Starting DNS listener with parent domain(s) [s.commandcontrol.com.] ...
 
@@ -183,7 +190,6 @@ What the options do:
 
 - `--domains s.commandcontrol.com`: the domain used for DNS communication.
 - `--lport 53`: the listening port, 53, the standard DNS port.
-- `-D -c`: work around issues of a recent Sliver release (see [Sliver issue 1714](https://github.com/BishopFox/sliver/issues/1714#issuecomment-2437165100)).
 
 ### Step 3: Generate the implant
 
@@ -223,6 +229,8 @@ Optional challenge, after the lab: transfer it over DNS with a tool such as **DN
    ```bash
    make client_shell
    ```
+
+   If `make client_shell` fails, run `docker exec -it client /bin/sh` instead.
 
 2. Run the implant. Replace `TENDER_HOSPITAL` with the name of yours:
 
@@ -373,6 +381,8 @@ Check that the firewall lets only DNS traffic through.
    make firewall_shell
    ```
 
+   If `make firewall_shell` fails, run `docker exec -it firewall /bin/sh` instead.
+
 2. List the iptables rules:
 
    ```bash
@@ -394,6 +404,8 @@ The lab generates normal traffic: the client keeps resolving names from the top 
    ```bash
    make dns_internal_shell
    ```
+
+   If `make dns_internal_shell` fails, run `docker exec -it dns_internal /bin/sh` instead.
 
 2. Convert the binary logs to a readable format. `dnstap-read` turns them into YAML:
 
@@ -699,19 +711,35 @@ The script `analysis.py` looks for suspicious activity in the DNS logs.
 
 The script also flags some legitimate domains: false positives. To reduce them:
 
-1. Open `analysis.py` and read how it computes the score.
+1. Understand how the score works:
+   - For each FQDN, every metric is compared with its threshold. Some metrics are abnormal above it (entropy), others below it (vowel ratio).
+   - Each metric that crosses its threshold adds its **weight** to the FQDN's score.
+   - An FQDN is flagged when its score is greater than or equal to the **score threshold** (`4.5` at first).
+   - An SLD is listed when at least one of its FQDNs is flagged. The score printed for the SLD is the average over all its FQDNs, so it can be below the threshold.
 
-2. Change the weights and the threshold:
-   - **Weights** set how much each indicator counts in the score.
-   - **Threshold**: raise it to flag fewer domains, lower it to flag more.
-
-   For example, lower the weight of `non_letter_ratio` if it causes too many false positives. Or raise the threshold above its first value, `4.5`. Based on the output above, which value would make sense?
-
-3. Run the analysis again:
+2. List the settings you can change. The defaults come from `/analysis_config.yaml`:
 
    ```bash
-   python3 analysis.py
+   python3 analysis.py --help
    ```
+
+   Each metric has a `--<metric>-threshold` and a `--<metric>-weight` flag, for example `--non-letter-ratio-weight`.
+
+3. Run the analysis again with new values. For example, lower the weight of `non_letter_ratio` if it causes too many false positives, or raise the score threshold above `4.5`. Based on the output above, which value would make sense?
+
+   ```bash
+   python3 analysis.py --non-letter-ratio-weight 0.4 --threshold-score 5
+   ```
+
+   To keep your settings in a file, save them, edit the file, and pass it back:
+
+   ```bash
+   python3 analysis.py --dump-config > /tmp/tuned.yaml
+   vi /tmp/tuned.yaml
+   python3 analysis.py --config /tmp/tuned.yaml
+   ```
+
+   The Analysis Dashboard in the lab guide uses the same settings. Its **Export** button prints the command that matches your slider values.
 
 4. Check the result:
    - The `commandcontrol.com` domain must still be flagged.

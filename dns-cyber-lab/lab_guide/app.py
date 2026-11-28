@@ -1,4 +1,5 @@
 import asyncio
+import copy
 import json
 import os
 from contextlib import asynccontextmanager
@@ -8,7 +9,8 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel
+import yaml
+from pydantic import BaseModel, Field
 from starlette.requests import Request
 
 from analysis_engine import AnalysisEngine
@@ -17,6 +19,31 @@ from lab_steps import LAB_STEPS
 
 BASE_DIR = Path(__file__).parent
 DNS_LOG_DIR = os.environ.get("DNS_LOG_DIR", str(BASE_DIR.parent / "dns_internal" / "var" / "log"))
+
+
+def _find_analysis_config() -> Path:
+    """The container mounts the config at /app; on the host it sits in dns_internal/."""
+    if "ANALYSIS_CONFIG" in os.environ:
+        candidates = [Path(os.environ["ANALYSIS_CONFIG"])]
+    else:
+        candidates = [
+            BASE_DIR / "analysis_config.yaml",
+            BASE_DIR.parent / "dns_internal" / "analysis_config.yaml",
+        ]
+    for path in candidates:
+        if path.is_file():
+            return path
+    raise FileNotFoundError(
+        "Analysis config not found; looked in: " + ", ".join(str(p) for p in candidates)
+    )
+
+
+ANALYSIS_CONFIG = yaml.safe_load(_find_analysis_config().read_text())
+DEFAULT_THRESHOLDS = {
+    key: {"value": m["threshold"], "direction": m["direction"]}
+    for key, m in ANALYSIS_CONFIG["metrics"].items()
+}
+DEFAULT_WEIGHTS = {key: m["weight"] for key, m in ANALYSIS_CONFIG["metrics"].items()}
 
 dm: DockerManager
 analysis: AnalysisEngine
@@ -37,7 +64,7 @@ templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request):
-    return templates.TemplateResponse("index.html", {"request": request})
+    return templates.TemplateResponse(request, "index.html")
 
 
 @app.get("/api/containers")
@@ -61,8 +88,19 @@ async def get_steps():
     return LAB_STEPS
 
 
-@app.get("/api/analysis/run")
-async def run_analysis():
+class ScoreRequest(BaseModel):
+    thresholds: dict = Field(default_factory=lambda: copy.deepcopy(DEFAULT_THRESHOLDS))
+    weights: dict = Field(default_factory=lambda: dict(DEFAULT_WEIGHTS))
+    threshold_score: float = ANALYSIS_CONFIG["threshold_score"]
+
+
+@app.get("/api/analysis/config")
+async def analysis_config():
+    return {k: v for k, v in ANALYSIS_CONFIG.items() if k != "log_file"}
+
+
+@app.post("/api/analysis/run")
+async def run_analysis(req: ScoreRequest):
     # First try to convert logs via docker exec
     try:
         await asyncio.to_thread(
@@ -74,16 +112,13 @@ async def run_analysis():
         pass
     ok = await asyncio.to_thread(analysis.parse_logs, True)
     if not ok:
-        return {"error": "No DNS logs found. Run the lab first and convert logs."}
-    thresholds = DEFAULT_THRESHOLDS.copy()
-    weights = DEFAULT_WEIGHTS.copy()
-    return await asyncio.to_thread(analysis.score_all, thresholds, weights, 4.5)
-
-
-class ScoreRequest(BaseModel):
-    thresholds: dict
-    weights: dict
-    threshold_score: float = 4.5
+        return {
+            "error": f"No DNS logs found at {analysis.log_dir / 'dnslog.txt'}. "
+            "Run the lab first and convert logs."
+        }
+    return await asyncio.to_thread(
+        analysis.score_all, req.thresholds, req.weights, req.threshold_score
+    )
 
 
 @app.post("/api/analysis/score")
@@ -225,29 +260,3 @@ def _read_sock(sock) -> bytes:
             return b""
     return None
 
-
-DEFAULT_THRESHOLDS = {
-    "entropy": {"value": 4.0, "direction": "greater"},
-    "non_letter_ratio": {"value": 0.3, "direction": "greater"},
-    "hex_char_ratio": {"value": 0.5, "direction": "greater"},
-    "vowel_ratio": {"value": 0.3, "direction": "less"},
-    "n_gram_2": {"value": 10.0, "direction": "less"},
-    "gini_index": {"value": 0.9, "direction": "greater"},
-    "classification_error": {"value": 0.85, "direction": "greater"},
-    "number_of_labels": {"value": 3, "direction": "greater"},
-    "average_interval": {"value": 5.0, "direction": "less"},
-    "payload_size": {"value": 50, "direction": "greater"},
-}
-
-DEFAULT_WEIGHTS = {
-    "entropy": 1.5,
-    "non_letter_ratio": 0.8,
-    "hex_char_ratio": 0.8,
-    "vowel_ratio": 1.0,
-    "n_gram_2": 0.9,
-    "gini_index": 1.0,
-    "classification_error": 0.5,
-    "number_of_labels": 1.1,
-    "average_interval": 1.1,
-    "payload_size": 2.0,
-}

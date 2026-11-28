@@ -3,7 +3,7 @@
 echo "Starting of $(hostname)"
 
 # Install dig (bind-tools) for DNS testing
-apk add --no-cache bind-tools bash tcpdump
+apk add --no-cache bind-tools bash tcpdump gcompat python3
 
 # Wait until dns_internal is available
 until nslookup dns_internal >/dev/null 2>&1; do

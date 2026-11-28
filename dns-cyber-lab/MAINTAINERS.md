@@ -21,7 +21,8 @@ Students: follow the [lab guide](README.md) instead.
 | `docker-compose.yml` | The lab's containers and networks. Uses Docker Compose v2 syntax (`docker compose`, with a space) |
 | `dns_base/Dockerfile` | The BIND 9 image shared by both DNS servers: Alpine 3.20, multi-arch (amd64 and arm64) |
 | `dns_public/`, `dns_internal/` | Configuration, zones and `start.sh` of the public and internal DNS servers. `start.sh` fixes the permissions of the mounted folders for the `named` user, then starts BIND |
-| `dns_internal/analysis.py` | The detection script students run in the blue team part |
+| `dns_internal/analysis.py` | The detection script students run in the blue team part. Command-line flags override the config file |
+| `dns_internal/analysis_config.yaml` | Detection thresholds, weights and descriptions, shared by `analysis.py` and the lab guide's Analysis Dashboard. The lab guide reads it once at startup: run `docker compose restart lab_guide` after editing it |
 | `c2_server/Dockerfile` | Debian slim image that downloads the Sliver server and client for the host's architecture. Version in `SLIVER_RELEASE` |
 | `c2_server/entrypoint.sh` | Initialises the Sliver server: unpacks its assets and generates the operator configuration |
 | `lab_guide/` | The step-by-step web guide (FastAPI) on http://localhost:8085, with the end-to-end tests (`test_lab.py`) |

@@ -10,3 +10,4 @@ dns-dig-lab/game/infra/cdk.out/
 __pycache__/
 .pytest_cache/
 dns-dig-lab/game/infra/cdk.context.json
+dns-dig-lab/game/marks-*.csv

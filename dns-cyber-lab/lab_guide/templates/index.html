@@ -38,7 +38,7 @@
             <div id="steps-list"></div>
 
             <!-- Analysis Dashboard -->
-            <section class="analysis-section">
+            <section class="analysis-section" id="analysis-section" hidden>
                 <div class="analysis-header" id="analysis-toggle">
                     <h2>&#128202; Analysis Dashboard</h2>
                     <div class="step-chevron" id="analysis-chevron">&#9654;</div>
@@ -61,14 +61,18 @@
                 <p style="margin-top:8px"><strong style="color:var(--orange)">Infiltration:</strong> Bonus &mdash; deliver files through DNS TXT records.</p>
                 <hr style="border-color:var(--border);margin:12px 0">
                 <p>Click a <strong>container name</strong> to open a terminal session. Click <strong>&#9654; Run</strong> on any command to execute it directly.</p>
+                <p style="margin-top:8px">Terminal shortcuts: &uarr;/&darr; history, <kbd>Tab</kbd> completion, <kbd>Ctrl+R</kbd> search. <kbd>Ctrl+W</kbd> deletes a word on macOS; on Windows/Linux use <kbd>Alt+Backspace</kbd> or fullscreen.</p>
             </div>
         </aside>
     </div>
 
     <!-- Terminal Panel -->
     <div class="terminal-panel collapsed" id="terminal-panel">
+        <div class="terminal-resizer" title="Drag to resize"></div>
         <div class="terminal-tabs">
             <button class="terminal-toggle" id="terminal-toggle">&#9650; Terminal</button>
+            <button class="terminal-action" id="terminal-dock" title="Dock terminal at the bottom">&#11027;</button>
+            <button class="terminal-action" id="terminal-fullscreen" title="Fullscreen (lets Ctrl+W reach the shell in Chrome)">&#9974;</button>
         </div>
         <div class="terminal-body"></div>
     </div>
