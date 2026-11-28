@@ -1,30 +1,31 @@
 "use strict";
-// The teacher's admin token: asked once per page load (or given as #token=… in the URL, never sent to the
-// server), then kept in this tab only. A wrong or cancelled token never makes the page ask in a loop.
+// The teacher's admin token: typed once in the page's form (or given as #token=… in the URL, never sent to the
+// server), then kept in this browser, so every admin tab and every link opened from one shares it.
+// Nothing here prompts: a page without a token shows its form and does not call the admin API.
 const AdminToken = (() => {
-  let asked = false;
-
-  function store(t) {
-    try { if (t) sessionStorage.setItem("dq-admin", t); else sessionStorage.removeItem("dq-admin"); } catch (e) { /* storage blocked */ }
-  }
+  const KEY = "dq-admin";
+  const listeners = [];
 
   function get() {
-    let t = null;
-    try { t = sessionStorage.getItem("dq-admin"); } catch (e) { /* storage blocked */ }
-    if (!t && !asked) {
-      asked = true;
-      t = prompt("Admin token (kept in this tab only)");
-      store(t);
-    }
-    return t || "";
+    try { return localStorage.getItem(KEY) || ""; } catch (e) { return ""; }  // storage blocked
   }
+
+  function set(t) {
+    t = (t || "").trim();
+    try { if (t) localStorage.setItem(KEY, t); else localStorage.removeItem(KEY); } catch (e) { /* storage blocked */ }
+    listeners.forEach((cb) => cb(t));
+  }
+
+  // a token entered or cleared in another tab
+  window.addEventListener("storage", (ev) => {
+    if (ev.key === KEY) listeners.forEach((cb) => cb(ev.newValue || ""));
+  });
 
   const fromHash = new URLSearchParams(location.hash.slice(1)).get("token");
   if (fromHash) {
-    store(fromHash);
+    set(fromHash);
     history.replaceState(null, "", location.pathname + location.search);
   }
 
-  // forget a rejected token; `again()` lets the next get() ask once more
-  return { get, reject: () => store(null), again: () => { asked = false; } };
+  return { get, set, clear: () => set(""), onChange: (cb) => listeners.push(cb) };
 })();

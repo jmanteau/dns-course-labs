@@ -579,6 +579,13 @@ def admin_create_session(body, headers, query):
     return {"code": code}
 
 
+def admin_sessions(body, headers, query):
+    """Every session, open ones first, newest first: the admin page's overview, and its token check."""
+    require_admin(headers)
+    sessions = sorted(store.list_sessions(), key=lambda s: (s["status"] != "open", -(s["createdAt"] or 0)))
+    return {"sessions": sessions, "now": now_ms()}
+
+
 # ---- graded evaluation ------------------------------------------------------
 
 
@@ -766,6 +773,7 @@ ROUTES = {
     ("GET", "/exam"): exam_state,
     ("POST", "/exam/answer"): exam_answer,
     ("POST", "/admin/session"): admin_create_session,
+    ("GET", "/admin/sessions"): admin_sessions,
 }
 CLOSE_RE = re.compile(r"^/admin/session/([A-Za-z0-9-]+)/status$")
 QUIZ_RE = re.compile(r"^/admin/quiz/([A-Za-z0-9-]+)$")

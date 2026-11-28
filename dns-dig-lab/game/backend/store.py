@@ -68,6 +68,35 @@ def get_session(code):
     return plain(item) if item else None
 
 
+def list_sessions():
+    """Every session with its player count, for the teacher's overview. One scan of the whole table: fine for a
+    few thousand items; past that, a GSI on the META items would avoid reading the players."""
+    kwargs = {
+        "ProjectionExpression": "PK, SK, #n, #s, createdAt, activities, quiz",
+        "ExpressionAttributeNames": {"#n": "name", "#s": "status"},
+        "FilterExpression": "SK = :meta OR begins_with(SK, :p)",
+        "ExpressionAttributeValues": {":meta": "META", ":p": "P#"},
+    }
+    sessions, counts = {}, {}
+    while True:
+        resp = table().scan(**kwargs)
+        for item in resp["Items"]:
+            if not item["PK"].startswith("S#"):
+                continue
+            code = item["PK"][2:]
+            if item["SK"] == "META":
+                sessions[code] = plain(item)
+            else:
+                counts[code] = counts.get(code, 0) + 1
+        if "LastEvaluatedKey" not in resp:
+            break
+        kwargs["ExclusiveStartKey"] = resp["LastEvaluatedKey"]
+    return [{"code": code, "name": s.get("name", code), "status": s.get("status", "open"),
+             "createdAt": s.get("createdAt"), "activities": s.get("activities"),
+             "quizLive": bool(s.get("quiz")), "players": counts.get(code, 0)}
+            for code, s in sessions.items()]
+
+
 def set_session_status(code, status):
     _conditional(
         table().update_item,

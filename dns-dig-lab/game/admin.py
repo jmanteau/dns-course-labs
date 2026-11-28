@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Teacher CLI for Dig Quest.
 
+    python admin.py list                 # every session: code, status, players, name
     python admin.py create CLASS-A "IUT Blagnac A"
     python admin.py close CLASS-A        # also unlocks every explanation
     python admin.py reopen CLASS-A
@@ -99,7 +100,10 @@ def marks(data):
 
 
 def main(argv):
-    if len(argv) >= 2 and argv[0] == "create":
+    if argv == ["list"]:
+        for s in get("/admin/sessions")["sessions"]:
+            print(f'{s["code"]:<12} {s["status"]:<7} {s["players"]:>4} players  {"quiz live  " if s["quizLive"] else ""}{s["name"]}')
+    elif len(argv) >= 2 and argv[0] == "create":
         print(post("/admin/session", {"code": argv[1], "name": " ".join(argv[2:]) or argv[1]}))
     elif len(argv) == 2 and argv[0] in ("close", "reopen"):
         print(post(f"/admin/session/{argv[1]}/status", {"status": "open" if argv[0] == "reopen" else "closed"}))

@@ -27,7 +27,7 @@ async function api(method, path, body) {
 async function act(method, path, body) {
   $("err").textContent = "";
   try { await api(method, path, body); } catch (e) { $("err").textContent = e.message; }
-  await load().catch(() => {});
+  await loop();
 }
 
 // ---- rendering -------------------------------------------------------------------
@@ -148,17 +148,10 @@ async function load() {
   const [q, b, r] = await Promise.all([
     api("GET", `/quiz/board?session=${encodeURIComponent(session)}`),
     api("GET", `/leaderboard?session=${encodeURIComponent(session)}`),
-    api("GET", `/admin/session/${encodeURIComponent(session)}/players`).catch(() => null),
+    // the one call here that needs the token: its 403 is what locks the page
+    api("GET", `/admin/session/${encodeURIComponent(session)}/players`).catch((e) => { if (e.status === 403) throw e; return null; }),
   ]);
   clock = q.now - Date.now();
-  if (!q.rounds) {
-    AdminToken.reject();
-    $("panels").hidden = true;
-    $("tokenAsk").hidden = false;
-    $("err").textContent = "No valid admin token: the controls stay locked.";
-    return;
-  }
-  $("tokenAsk").hidden = true;
   $("panels").hidden = false;
   const changed = !quiz || JSON.stringify(q.live) !== JSON.stringify(quiz.live) || !board || board.players.length !== b.players.length;
   const rosterChanged = r && JSON.stringify(r) !== JSON.stringify(roster);
@@ -297,7 +290,6 @@ $("exportCsv").onclick = () => exportOrSay("csv");
 $("exportJson").onclick = () => exportOrSay("json");
 $("resetGo").onclick = reset;
 
-$("tokenAsk").onclick = () => { AdminToken.again(); $("err").textContent = ""; load().catch((e) => { $("err").textContent = e.message; }); };
 $("sessionToggle").onclick = () => act("POST", `/admin/session/${session}/status`, { status: board.status === "open" ? "closed" : "open" });
 $("actDig").onchange = (ev) => act("POST", `/admin/session/${session}/activities`, { dig: ev.target.checked });
 $("actAdvanced").onchange = (ev) => act("POST", `/admin/session/${session}/activities`, { advanced: ev.target.checked });
@@ -324,24 +316,118 @@ document.addEventListener("keydown", (ev) => {
   else if (ev.key === "Escape") closeQuestion();
 });
 
+// ---- all sessions (admin.html without ?session=) -----------------------------------
+
+function renderSessions(list) {
+  const day = (t) => (t ? new Date(t * 1000).toLocaleDateString() : "");
+  const acts = (a) => (!a ? "all" : ["dig", "advanced", "exam"].filter((k) => a[k]).join(", ") || "none");
+  $("sessions").innerHTML = !list.length ? '<tr><td class="sub">No session yet: create one below.</td></tr>'
+    : `<tr><th>Code</th><th>Name</th><th>Status</th><th>Players</th><th>Activities</th><th>Created</th><th></th></tr>`
+    + list.map((s) => {
+      const code = encodeURIComponent(s.code);
+      return `<tr>
+        <td><a href="admin.html?session=${code}"><b>${esc(s.code)}</b></a></td><td>${esc(s.name)}</td>
+        <td><span class="tag ${s.status === "open" ? "" : "off"}">${s.status}</span>${s.quizLive ? ' <span class="tag">quiz live</span>' : ""}</td>
+        <td class="num">${s.players}</td><td>${acts(s.activities)}</td><td>${day(s.createdAt)}</td>
+        <td class="acts">
+          <a class="button" href="admin.html?session=${code}" target="_blank" rel="noopener">Manage</a>
+          <a class="button ghost small" href="board.html?session=${code}" target="_blank" rel="noopener">Board</a>
+          <button class="ghost small" data-status="${s.status === "open" ? "closed" : "open"}" data-code="${esc(s.code)}">${s.status === "open" ? "Close" : "Reopen"}</button>
+        </td></tr>`;
+    }).join("");
+}
+
+async function loadSessions() {
+  const { sessions } = await api("GET", "/admin/sessions");
+  $("overview").hidden = false;
+  $("meta").textContent = `${sessions.length} session(s), ${sessions.filter((s) => s.status === "open").length} open`;
+  renderSessions(sessions);
+}
+
+$("sessions").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-status]");
+  if (!b) return;
+  if (b.dataset.status === "closed" && !confirm(`Close ${b.dataset.code}? Nobody can join, every explanation is unlocked.`)) return;
+  act("POST", `/admin/session/${encodeURIComponent(b.dataset.code)}/status`, { status: b.dataset.status });
+});
+
+$("newSession").onsubmit = (ev) => {
+  ev.preventDefault();
+  const code = $("newCode").value.trim().toUpperCase();
+  act("POST", "/admin/session", { code, name: $("newName").value.trim() || code });
+  $("newSession").reset();
+};
+
+// ---- the token: locked until the server accepts one ------------------------------
+
+let locked = true;
+
+function lock(message) {
+  locked = true;
+  clearTimeout(pending);
+  $("panels").hidden = true;
+  $("overview").hidden = true;
+  $("signOut").hidden = true;
+  $("tokenForm").hidden = false;
+  $("err").textContent = message || "";
+  $("tokenInput").focus();
+}
+
+function unlock() {
+  locked = false;
+  $("tokenForm").hidden = true;
+  $("signOut").hidden = false;
+  $("err").textContent = "";
+  loop();
+}
+
+$("tokenForm").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const t = $("tokenInput").value.trim();
+  try {
+    // check it before keeping it, so a typo says so at once
+    const res = await fetch(API + "/admin/sessions", { headers: { "x-admin-token": t } });
+    if (res.status === 403) { $("err").textContent = "Token rejected by the server: check it and try again."; return; }
+    if (!res.ok) { $("err").textContent = `The API answered HTTP ${res.status}.`; return; }
+  } catch (e) {
+    $("err").textContent = `Cannot reach the API: ${e.message}`;
+    return;
+  }
+  $("tokenInput").value = "";
+  AdminToken.set(t);  // onChange below unlocks this tab, the storage event the others
+};
+
+$("signOut").onclick = () => AdminToken.clear();
+
+AdminToken.onChange((t) => (t ? unlock() : lock("Signed out: enter the admin token to unlock.")));
+
+// ---- start -----------------------------------------------------------------------
+
 if (session) {
   const code = encodeURIComponent(session);
   $("boardFrame").src = `board.html?session=${code}`;
-  $("links").innerHTML = `Projector: <a href="board.html?session=${code}" target="_blank" rel="noopener">board</a> · Students: <a href="index.html?session=${code}" target="_blank" rel="noopener">player page</a>`;
+  $("links").innerHTML = `<a href="admin.html">← All sessions</a> · Projector: <a href="board.html?session=${code}" target="_blank" rel="noopener">board</a> · Students: <a href="index.html?session=${code}" target="_blank" rel="noopener">player page</a>`;
+} else {
+  $("title").textContent = "Dig Quest · all sessions";
 }
 
 // Poll fast while a question is on screen (the answer count moves), slowly otherwise; the doorbell
-// brings changes at once, so the idle poll is only a safety net when it is up.
+// brings changes at once, so the idle poll is only a safety net when it is up. A locked page does not poll.
 let live = { up: false };
 let pending = null;
 
 async function loop() {
   clearTimeout(pending);
-  if (session) {
-    try { await load(); } catch (e) { $("err").textContent = `Cannot load: ${e.message}`; }
+  if (locked) return;
+  try {
+    await (session ? load() : loadSessions());
+  } catch (e) {
+    if (e.status === 403) { lock("Token rejected by the server: enter it again."); return; }
+    $("err").textContent = e.status === 404 && session ? `Unknown session ${session.toUpperCase()}.` : `Cannot load: ${e.message}`;
   }
-  pending = setTimeout(loop, quiz && quiz.live ? 1500 : live.up ? 10000 : 5000);
+  pending = setTimeout(loop, !session ? 10000 : quiz && quiz.live ? 1500 : live.up ? 10000 : 5000);
 }
 live = Live.connect(session, () => loop());
-loop();
+if (AdminToken.get()) unlock();
+else lock();
 setInterval(clockTick, 1000);

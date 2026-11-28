@@ -10,10 +10,25 @@
 <main>
   <header class="admin-head">
     <h1 id="title">Dig Quest · admin</h1>
-    <p class="sub" id="meta">Add <code>?session=CODE</code> to the URL.</p>
-    <p class="admin-links" id="links"></p>
-    <p><button id="tokenAsk" class="ghost" hidden>Enter the admin token</button> <span class="err" id="err" role="alert"></span></p>
+    <p class="sub" id="meta"></p>
+    <p class="admin-links"><span id="links"></span> <button id="signOut" class="ghost small" hidden title="Forget the admin token in this browser">Sign out</button></p>
+    <form id="tokenForm" class="token-form" hidden>
+      <label for="tokenInput">Admin token</label>
+      <input type="password" id="tokenInput" autocomplete="current-password" spellcheck="false" required>
+      <button type="submit">Unlock</button>
+    </form>
+    <p class="err" id="err" role="alert"></p>
   </header>
+
+  <section class="card" id="overview" hidden>
+    <h2>All sessions</h2>
+    <div class="table-wrap"><table class="students" id="sessions"></table></div>
+    <form id="newSession" class="present-row">
+      <input type="text" id="newCode" placeholder="CODE (letters, digits, -)" aria-label="Session code" pattern="[A-Za-z0-9-]+" required>
+      <input type="text" id="newName" placeholder="Name shown to students" aria-label="Session name">
+      <button type="submit">New session</button>
+    </form>
+  </section>
 
   <div class="admin-grid" id="panels" hidden>
     <section class="card">

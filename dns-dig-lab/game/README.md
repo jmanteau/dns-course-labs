@@ -76,7 +76,7 @@ In words: the player page and the projector board are static files served by Clo
 | `secret/` | **Private** submodule: `questions.json` (answers, checks), `explanations/*.md`, `zone.json`, `server.json` |
 | `tests/` | `pytest`: unit tests with mocked DNS and DynamoDB; `-m live` checks real DNS; `-m sim` runs in the local simulation |
 | `dev_server.py` | Runs everything on your computer with an in-memory DynamoDB |
-| `admin.py` | Creates and closes class sessions |
+| `admin.py` | Lists, creates and closes class sessions |
 | `Makefile` | Shortcuts for every command: `make help` |
 
 ## Run a class
@@ -103,9 +103,9 @@ When the class ends:
 
 ## Run the class from the admin page
 
-You drive everything from the admin page, on your own laptop: `<GameUrl>/admin.html?session=CLASS-A`. The board on the projector only shows what students may see.
+You drive everything from the admin page, on your own laptop. `<GameUrl>/admin.html` lists every session: code, name, open or closed, players, activities, and whether a quiz question is live. From there you can create a session, close or reopen one, open its board, or **Manage** it (`admin.html?session=CLASS-A`, with an **← All sessions** link back). The board on the projector only shows what students may see. From the terminal, `python admin.py list` prints the same list.
 
-**The admin token:** the page asks for it once per page load, and keeps it in that browser tab only. If you cancel or the token is wrong, the controls stay locked and show an **Enter the admin token** button: the page never asks in a loop. You can also put it in the address, after a `#`: `admin.html?session=CLASS-A#token=…`. The part after `#` is never sent to the server, and the page removes it from the address bar.
+**The admin token:** the page shows a token field until the server accepts a token. A wrong token says so right away. The token is then kept in this browser (`localStorage`), so every admin tab and every page opened from the list is unlocked too. **Sign out** forgets it in every tab. A locked page sends no admin requests. You can also put the token in the address, after a `#`: `admin.html#token=…`. The part after `#` is never sent to the server, and the page removes it from the address bar. To find the token: `aws secretsmanager get-secret-value --secret-id <AdminSecretArn> --query SecretString --output text`.
 
 **Activities:** two switches decide what students can work on.
 

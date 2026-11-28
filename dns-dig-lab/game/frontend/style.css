@@ -265,3 +265,11 @@ button.small { padding: 3px 8px; font-size: 13px; }
 .lab-parts { margin: 4px 0 8px 22px; display: grid; gap: 4px; font-size: 14px; }
 .lab-parts b { color: var(--dim); font-weight: 400; }
 .lab-stage { color: var(--dim); font-size: 13px; margin: 8px 0 0; text-transform: uppercase; letter-spacing: .05em; }
+
+/* admin: token form and the all-sessions overview */
+.token-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; max-width: 520px; }
+.token-form input { flex: 1 1 220px; width: auto; }
+.admin a.button { display: inline-block; background: var(--accent); color: var(--accent-ink); border-radius: 6px; padding: 3px 8px; font-size: 13px; font-weight: 700; text-decoration: none; }
+.admin a.button.ghost { background: transparent; color: var(--dim); border: 1px solid var(--line); font-weight: 400; }
+.students .tag.off { color: var(--dim); }
+#newSession input { flex: 1 1 160px; width: auto; }
