@@ -11,3 +11,5 @@ __pycache__/
 .pytest_cache/
 dns-dig-lab/game/infra/cdk.context.json
 dns-dig-lab/game/marks-*.csv
+dns-cyber-lab/dns_internal/var/cache/
+dns-cyber-lab/dns_public/var/cache/
