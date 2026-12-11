@@ -273,3 +273,18 @@ button.small { padding: 3px 8px; font-size: 13px; }
 .admin a.button.ghost { background: transparent; color: var(--dim); border: 1px solid var(--line); font-weight: 400; }
 .students .tag.off { color: var(--dim); }
 #newSession input { flex: 1 1 160px; width: auto; }
+
+/* admin: exam grading */
+.exam-grade-controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.exam-grade-controls select { flex: 1 1 300px; max-width: 600px; }
+.exam-key { margin-bottom: 12px; }
+.exam-key details { font-size: 14px; }
+.exam-key summary { cursor: pointer; color: var(--dim); }
+.exam-key p { margin: 6px 0; padding: 8px 12px; border-left: 3px solid var(--gold); background: color-mix(in srgb, var(--gold) 8%, transparent); }
+.answer-cell { max-width: 400px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.answer-cell:hover { white-space: normal; overflow: visible; }
+.mark-input { width: 60px; text-align: center; }
+.tag.ok { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 4px; padding: 1px 5px; font-size: 12px; }
+.tag.ko { color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, transparent); border-radius: 4px; padding: 1px 5px; font-size: 12px; }
+td.ok { color: var(--accent); font-weight: 700; }
+td.ko { color: var(--bad); }

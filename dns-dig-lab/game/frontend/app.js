@@ -58,6 +58,7 @@ function confetti() {
 
 function render() {
   $("who").textContent = state.nick;
+  $("pinBtn").textContent = state.hasPin ? "Change PIN" : "Set PIN";
   $("score").textContent = state.score;
   $("advScore").textContent = state.advScore;
   $("advScoreBox").classList.toggle("hidden", !state.advOpen);
@@ -142,7 +143,8 @@ async function loadExam() {
   box.innerHTML = `<h2 class="stage-title">${esc(examData.title || "Évaluation")}</h2>
     <p class="sub">Répondez à votre rythme. Vous pouvez modifier une réponse tant que l'évaluation est ouverte : seule la dernière compte.
     Aucune réponse n'est corrigée à l'écran. Utilisez <code>dig</code> dans votre terminal ou la console.</p>`
-    + examData.questions.map(examHtml).join("");
+    + examData.questions.map(examHtml).join("")
+    + `<div class="exam-footer"><p class="sub">Vérifiez vos réponses avant de soumettre. Les questions sans réponse seront ignorées.</p><button id="examSubmitAll" class="btn-primary">Soumettre tout</button><p class="exam-submit-status"></p></div>`;
   examProgress();
 }
 
@@ -185,7 +187,47 @@ async function examSave(qid, value) {
   }
 }
 
+async function examSubmitAll() {
+  const btn = document.getElementById("examSubmitAll");
+  const status = document.querySelector(".exam-submit-status");
+  if (!btn || !examData) return;
+  btn.disabled = true;
+  status.textContent = "Enregistrement en cours…";
+  let saved = 0;
+  for (const q of examData.questions) {
+    const card = document.getElementById(`ex-${q.id}`);
+    if (!card) continue;
+    let value;
+    if (q.type === "mcq") {
+      const chosen = card.querySelector("[data-exopt].chosen");
+      if (!chosen) continue;
+      value = Number(chosen.dataset.exopt.split("|")[1]);
+    } else if (q.type === "multi") {
+      const checked = [...card.querySelectorAll("[data-exmulti] input:checked")];
+      if (!checked.length) continue;
+      value = checked.map((i) => Number(i.value));
+    } else {
+      const field = card.querySelector("input, textarea");
+      if (!field || !field.value.trim()) continue;
+      value = field.value;
+    }
+    if (JSON.stringify(value) === JSON.stringify(q.mine)) { saved++; continue; }
+    try { await examSave(q.id, value); saved++; } catch (_) { /* per-card error shown by examSave */ }
+  }
+  const total = examData.questions.length;
+  const unanswered = total - examData.questions.filter((q) => q.mine != null).length;
+  status.textContent = unanswered
+    ? `${saved}/${total} réponses enregistrées. ${unanswered} question${unanswered > 1 ? "s" : ""} sans réponse.`
+    : `${saved}/${total} réponses enregistrées.`;
+  btn.disabled = false;
+  if (unanswered) {
+    const first = examData.questions.find((q) => q.mine == null);
+    if (first) document.getElementById(`ex-${first.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+}
+
 $("missions").addEventListener("click", (ev) => {
+  if (ev.target.id === "examSubmitAll") { examSubmitAll(); return; }
   const opt = ev.target.closest("[data-exopt]");
   if (!opt) return;
   const [qid, k] = opt.dataset.exopt.split("|");
@@ -527,6 +569,23 @@ $("login").addEventListener("submit", async (ev) => {
     $("loginErr").textContent = e.message;
   }
 });
+$("pinBtn").onclick = async () => {
+  const body = {};
+  if (state.hasPin) {
+    body.current = (prompt("Your current PIN:") || "").trim();
+    if (!body.current) return;
+  }
+  body.pin = (prompt("New PIN (4+ characters, no spaces):") || "").trim();
+  if (!body.pin) return;
+  if ((prompt("The new PIN again:") || "").trim() !== body.pin) return toast("The two PINs differ: nothing changed");
+  try {
+    await call("POST", "/pin", body);
+    toast("PIN saved: come back with your nickname and this PIN");
+    refresh().catch(dropIfGone);
+  } catch (e) {
+    toast(e.message);
+  }
+};
 $("leave").onclick = () => {
   if (state && !state.hasPin && !confirm("You set no PIN: you will not be able to come back with this nickname.\n\nLeave anyway?")) return;
   logout();

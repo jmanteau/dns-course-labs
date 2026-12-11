@@ -8,6 +8,8 @@
     python admin.py lab CLASS-A dig off          # pause the dig lab (students see a waiting screen)
     python admin.py lab CLASS-A advanced on      # open the advanced missions
     python admin.py dump CLASS-A > class-a.json  # every stat of the session (players, quiz answers)
+    python admin.py default-pin CLASS-A [1111]   # a PIN for every student who has none (chosen PINs are kept)
+    python admin.py default-pin all [1111]       # the same in every session
     python admin.py reset CLASS-A lab            # start over: lab, quiz or all (every player removed)
     python admin.py quiz CLASS-A list            # the quiz rounds and question ids
     python admin.py quiz CLASS-A open r1q01      # put a question on every screen
@@ -109,6 +111,12 @@ def main(argv):
         print(post(f"/admin/session/{argv[1]}/status", {"status": "open" if argv[0] == "reopen" else "closed"}))
     elif len(argv) == 4 and argv[0] == "lab" and argv[2] in ("dig", "advanced") and argv[3] in ("on", "off"):
         print(post(f"/admin/session/{argv[1].upper()}/activities", {argv[2]: argv[3] == "on"}))
+    elif len(argv) in (2, 3) and argv[0] == "default-pin":
+        codes = [s["code"] for s in get("/admin/sessions")["sessions"]] if argv[1] == "all" else [argv[1].upper()]
+        pin = argv[2] if len(argv) == 3 else "1111"
+        for code in codes:
+            done = post(f"/admin/session/{code}/default-pin", {"pin": pin})["pinSet"]
+            print(f"{code:<12} {len(done):>4} players got the PIN  {' '.join(done)}")
     elif len(argv) == 2 and argv[0] == "dump":
         print(json.dumps(get(f"/admin/session/{argv[1].upper()}/export"), indent=2))
     elif len(argv) == 3 and argv[0] == "reset" and argv[2] in ("lab", "quiz", "all"):

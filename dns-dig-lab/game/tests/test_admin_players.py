@@ -56,6 +56,44 @@ def test_teacher_sets_a_pin(session):
     assert players()["players"][0]["hasPin"] is True
 
 
+def test_teacher_gives_the_default_pin_to_students_without_one(session):
+    call("POST", "/join", {"session": "CLS1", "nick": "alice", "pin": "1234"})
+    join("bob")
+    assert call("POST", "/admin/session/CLS1/default-pin", {}, admin="wrong")[0] == 403
+    status, body = call("POST", "/admin/session/CLS1/default-pin", {}, admin="adm")
+    assert status == 200 and body["pinSet"] == ["bob"]
+    assert call("POST", "/join", {"session": "CLS1", "nick": "bob", "pin": "1111"})[0] == 200
+    assert call("POST", "/join", {"session": "CLS1", "nick": "alice", "pin": "1111"})[0] == 409  # her own PIN is kept
+    assert call("POST", "/join", {"session": "CLS1", "nick": "alice", "pin": "1234"})[0] == 200
+
+
+# ---- PIN: the student sets or changes it from the game -----------------------------
+
+
+def test_student_sets_a_pin_without_one(session):
+    tok = join("alice")
+    assert call("POST", "/pin", {"pin": "12"}, tok)[0] == 400
+    assert call("POST", "/pin", {"pin": "5678"})[0] == 401
+    assert call("POST", "/pin", {"pin": "5678"}, tok)[0] == 200
+    assert call("POST", "/join", {"session": "CLS1", "nick": "alice", "pin": "5678"})[0] == 200
+
+
+def test_student_changes_the_pin_with_the_current_one(session):
+    tok = call("POST", "/join", {"session": "CLS1", "nick": "alice", "pin": "1234"})[1]["token"]
+    assert call("POST", "/pin", {"pin": "5678"}, tok)[0] == 409
+    assert call("POST", "/pin", {"current": "0000", "pin": "5678"}, tok)[0] == 409
+    assert call("POST", "/pin", {"current": "1234", "pin": "5678"}, tok)[0] == 200
+    assert call("POST", "/join", {"session": "CLS1", "nick": "alice", "pin": "1234"})[0] == 409
+    assert call("POST", "/join", {"session": "CLS1", "nick": "alice", "pin": "5678"})[0] == 200
+
+
+def test_wrong_current_pins_are_rate_limited(session):
+    tok = call("POST", "/join", {"session": "CLS1", "nick": "alice", "pin": "1234"})[1]["token"]
+    for _ in range(5):
+        assert call("POST", "/pin", {"current": "0000", "pin": "5678"}, tok)[0] == 409
+    assert call("POST", "/pin", {"current": "1234", "pin": "5678"}, tok)[0] == 429
+
+
 # ---- per-student actions ---------------------------------------------------------
 
 

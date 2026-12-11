@@ -26,7 +26,7 @@ SIM     := $(COMPOSE) -f $(SIM_DIR)/compose.yaml
 
 .PHONY: help setup dev test live zone-check server-check deck synth deploy deploy-zone \
         server-build server-deploy server-logs server-firewall \
-        sim-build sim-up sim-test sim-dev sim-down session close reopen \
+        sim-build sim-up sim-test sim-dev sim-down session close reopen default-pin \
         lab-on lab-off advanced-on advanced-off quiz-check quiz-serve quiz-list quiz-open quiz-reveal quiz-close quiz-bots exam-check exam-on exam-off exam-marks clean
 
 .DEFAULT_GOAL := help
@@ -54,6 +54,7 @@ help:
 	@echo "make session CODE=CLASS-A NAME=\"IUT Blagnac A\"   create a class session"
 	@echo "make close CODE=CLASS-A    close it: unlocks every explanation"
 	@echo "make reopen CODE=CLASS-A   reopen it"
+	@echo "make default-pin CODE=all [PIN=1111]   a PIN for every student who has none, in one session or all"
 	@echo "make clean        remove build output (build/, caches)"
 	@echo "make lab-on CODE=CLASS-A / lab-off       start or pause the dig lab (paused: students see a waiting screen)"
 	@echo "make advanced-on CODE=CLASS-A / advanced-off   open or pause the advanced missions"
@@ -201,6 +202,9 @@ exam-on:
 
 exam-off:
 	$(PY) admin.py exam $(CODE) off
+
+default-pin:
+	$(PY) admin.py default-pin $(CODE) $(or $(PIN),1111)
 
 exam-marks:
 	$(PY) admin.py exam $(CODE) marks > marks-$(CODE).csv && echo "marks-$(CODE).csv"

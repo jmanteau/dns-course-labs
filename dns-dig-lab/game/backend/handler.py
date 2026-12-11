@@ -215,10 +215,9 @@ def join(body, headers, query):
     return {"token": f"{code}:{nick}:{secret}", "nick": nick, "session": code}
 
 
-def rejoin(code, player, pin, secret):
+def check_pin(code, player, pin, wrong_message):
+    """The player's PIN, with the same rate limit for a rejoin and a PIN change."""
     nick = player["nick"]
-    if not pin or not player.get("pinHash"):
-        raise HttpError(409, "nickname already taken in this session: if it is yours, type its PIN")
     now = int(time.time())
     wrong = player.get("pinWrong") or {"c": 0, "t": 0}
     recent = wrong["c"] if now - wrong["t"] < WRONG_WINDOW else 0
@@ -226,9 +225,28 @@ def rejoin(code, player, pin, secret):
         raise HttpError(429, f"too many wrong PINs, wait {WRONG_WINDOW - (now - wrong['t'])}s")
     if not hmac.compare_digest(player["pinHash"], hash_pin(code, nick, pin)):
         store.record_pin_wrong(code, nick, recent + 1, now)
-        raise HttpError(409, "nickname already taken in this session (wrong PIN)")
+        raise HttpError(409, wrong_message)
+
+
+def rejoin(code, player, pin, secret):
+    nick = player["nick"]
+    if not pin or not player.get("pinHash"):
+        raise HttpError(409, "nickname already taken in this session: if it is yours, type its PIN")
+    check_pin(code, player, pin, "nickname already taken in this session (wrong PIN)")
     store.set_token(code, nick, hash_token(secret))
     return {"token": f"{code}:{nick}:{secret}", "nick": nick, "session": code, "rejoined": True}
+
+
+def change_pin(body, headers, query):
+    """A logged-in player sets a PIN, or changes theirs with the current one."""
+    code, player = authenticate(headers)
+    pin = str(body.get("pin") or "").strip()
+    if not PIN_RE.match(pin):
+        raise HttpError(400, "PIN: 4-32 characters, no spaces")
+    if player.get("pinHash"):
+        check_pin(code, player, str(body.get("current") or "").strip(), "wrong current PIN")
+    store.set_pin(code, player["nick"], hash_pin(code, player["nick"], pin))
+    return {"nick": player["nick"], "hasPin": True}
 
 
 def state(body, headers, query):
@@ -624,7 +642,8 @@ def exam_answer(body, headers, query):
 
 def admin_exam_marks(body, headers, query, code):
     """Every student's answers graded now: a credit and a mark per question, totals per section.
-    Open answers and answers whose live check failed have no mark: the teacher marks them (or exports again)."""
+    Open answers and answers whose live check failed have no mark: the teacher marks them (or exports again).
+    Teacher-assigned marks (EM# items) override auto-grades."""
     require_admin(headers)
     code = code.upper()
     session_or_404(code)
@@ -636,12 +655,30 @@ def admin_exam_marks(body, headers, query, code):
         if not q:
             continue
         try:
-            given, mark = exam.mark(q, a["value"], store.Cache())
+            given, mark_val = exam.mark(q, a["value"], store.Cache())
             failed = False
         except checkers.CheckError:
-            given, mark, failed = None, None, True
+            given, mark_val, failed = None, None, True
+        entry = {"value": a["value"], "credit": given, "mark": mark_val, **({"checkFailed": True} if failed else {})}
+        hints = exam.keyword_hints(q, a["value"])
+        if hints:
+            entry["hints"] = hints
         row = rows.setdefault(a["nick"].lower(), {"nick": a["nick"], "answers": {}})
-        row["answers"][q["id"]] = {"value": a["value"], "credit": given, "mark": mark, **({"checkFailed": True} if failed else {})}
+        row["answers"][q["id"]] = entry
+    manual = {}
+    for m in store.list_exam_marks(code):
+        manual.setdefault(m["nick"].lower(), {})[m["qid"]] = float(m["mark"])
+    for nick_lower, marks in manual.items():
+        row = rows.get(nick_lower)
+        if not row:
+            continue
+        for qid, mark_val in marks.items():
+            if qid in row["answers"]:
+                q = by_id.get(qid)
+                pts = q.get("points", 1) if q else 1
+                row["answers"][qid]["mark"] = mark_val
+                row["answers"][qid]["credit"] = round(mark_val / pts, 4) if pts else 0
+                row["answers"][qid]["manual"] = True
     for row in rows.values():
         row["totals"] = {}
         for q in spec["questions"]:
@@ -649,8 +686,29 @@ def admin_exam_marks(body, headers, query, code):
             row["totals"][section] = round(row["totals"].get(section, 0) + (row["answers"].get(q["id"], {}).get("mark") or 0), 2)
     return {"session": code, "title": spec["title"],
             "questions": [{"id": q["id"], "type": q["type"], "points": q.get("points", 1),
-                           "section": q.get("section", ""), "text": q["text"]} for q in spec["questions"]],
+                           "section": q.get("section", ""), "text": q["text"],
+                           "explain": q.get("explain", "")} for q in spec["questions"]],
             "players": sorted(rows.values(), key=lambda r: r["nick"].lower())}
+
+
+def admin_exam_mark(body, headers, query, code):
+    """Save a teacher-assigned mark for one student's exam answer."""
+    require_admin(headers)
+    code = code.upper()
+    session_or_404(code)
+    spec = exam.load(SECRET_DIR)
+    qid = str(body.get("qid", ""))
+    q = exam.find(spec, qid)
+    if not q:
+        raise HttpError(404, "unknown question")
+    nick = str(body.get("nick", "")).strip()
+    if not nick:
+        raise HttpError(400, "nick required")
+    mark_val = body.get("mark")
+    if not isinstance(mark_val, (int, float)) or mark_val < 0 or mark_val > q.get("points", 1):
+        raise HttpError(400, f"mark must be between 0 and {q.get('points', 1)}")
+    store.save_exam_mark(code, qid, nick, mark_val)
+    return {"saved": True}
 
 
 def admin_activities(body, headers, query, code):
@@ -726,6 +784,22 @@ def admin_player(body, headers, query, code):
     return {"nick": nick, "action": action}
 
 
+def admin_default_pin(body, headers, query, code):
+    """Give a PIN (1111 by default) to every student of the session who has none: a chosen PIN is kept."""
+    require_admin(headers)
+    code = code.upper()
+    session_or_404(code)
+    pin = str(body.get("pin") or "1111").strip()
+    if not PIN_RE.match(pin):
+        raise HttpError(400, "PIN: 4-32 characters, no spaces")
+    nicks = sorted((p["nick"] for p in store.list_players(code) if not p.get("pinHash")), key=str.lower)
+    for nick in nicks:
+        store.set_pin(code, nick, hash_pin(code, nick, pin))
+    if nicks:
+        push.notify(code, "activities")
+    return {"code": code, "pinSet": nicks}
+
+
 def admin_reset(body, headers, query, code):
     """Start over: the lab (missions), the quiz, or everything (every player goes, the session stays)."""
     require_admin(headers)
@@ -760,6 +834,7 @@ def admin_export(body, headers, query, code):
 
 ROUTES = {
     ("POST", "/join"): join,
+    ("POST", "/pin"): change_pin,
     ("GET", "/state"): state,
     ("POST", "/answer"): answer,
     ("POST", "/hint"): hint,
@@ -783,8 +858,10 @@ ADMIN_ROUTES = [
     ("POST", re.compile(r"^/admin/session/([A-Za-z0-9-]+)/player$"), admin_player),
     ("GET", re.compile(r"^/admin/session/([A-Za-z0-9-]+)/players$"), admin_players),
     ("POST", re.compile(r"^/admin/session/([A-Za-z0-9-]+)/reset$"), admin_reset),
+    ("POST", re.compile(r"^/admin/session/([A-Za-z0-9-]+)/default-pin$"), admin_default_pin),
     ("GET", re.compile(r"^/admin/session/([A-Za-z0-9-]+)/export$"), admin_export),
     ("GET", re.compile(r"^/admin/session/([A-Za-z0-9-]+)/exam$"), admin_exam_marks),
+    ("POST", re.compile(r"^/admin/session/([A-Za-z0-9-]+)/exam/mark$"), admin_exam_mark),
 ]
 
 

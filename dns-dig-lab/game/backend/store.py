@@ -151,8 +151,7 @@ def get_player(code, nick):
 
 
 def list_players(code):
-    resp = table().query(KeyConditionExpression=Key("PK").eq(f"S#{code}") & Key("SK").begins_with("P#"))
-    return [plain(i) for i in resp["Items"]]
+    return [plain(i) for i in _items(code, "P#")]
 
 
 def _set_player(code, nick, **fields):
@@ -351,6 +350,17 @@ def save_exam_answer(code, nick, qid, value, at):
 def list_exam_answers(code, nick=None):
     """The exam answers of one student, or of the whole session."""
     return [plain(i) for i in _items(code, f"EX#{nick.lower()}#" if nick else "EX#")]
+
+
+def save_exam_mark(code, qid, nick, mark):
+    """Teacher-assigned mark for one student's exam answer."""
+    table().put_item(Item={"PK": f"S#{code}", "SK": f"EM#{nick.lower()}#{qid}",
+                           "nick": nick, "qid": qid, "mark": Decimal(str(mark))})
+
+
+def list_exam_marks(code):
+    """All teacher-assigned marks for a session."""
+    return [plain(i) for i in _items(code, "EM#")]
 
 
 def add_vote(code, qid, author, voter):

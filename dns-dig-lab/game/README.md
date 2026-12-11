@@ -27,7 +27,7 @@ The game runs at **https://dns.jmanteau.fr**. Below, `<GameUrl>` stands for that
 
 ## How the game works
 
-**Joining.** Players join with a class code and a nickname, without an account. They can also set a PIN (4 to 32 characters): with the same nickname and PIN they get their account and points back later, on any device, for the dig lab and the quiz alike. Without a PIN, a nickname cannot be reused once taken. Five wrong PINs in a minute block the nickname for a minute.
+**Joining.** Players join with a class code and a nickname, without an account. They can also set a PIN (4 to 32 characters): with the same nickname and PIN they get their account and points back later, on any device, for the dig lab and the quiz alike. Without a PIN, a nickname cannot be reused once taken. Once in the game, **Set PIN** (or **Change PIN**, which asks for the current one) next to **Leave** sets it. Five wrong PINs in a minute block the nickname for a minute.
 
 **Three stages:**
 
@@ -122,6 +122,7 @@ Progress and scores are kept while an activity is off, and a switch reaches stud
 **Students:** one row per student, with lab score, parts solved, advanced and quiz scores, and 🔑 when they set a PIN.
 - **Unlock advanced** opens the advanced stage for that student only, whatever their progress (for example, a student who had to restart under a new nickname). **Lock advanced** undoes it.
 - **Set PIN** gives the student a PIN you choose: tell it to them, they rejoin with their nickname and that PIN. Use it for a student who lost their tab and set no PIN.
+- **PIN 1111 for every student without one** (above the table) gives `1111` to every student who set no PIN; chosen PINs are kept. From the terminal: `python admin.py default-pin CLASS-A`, or `default-pin all` for every session (`make default-pin CODE=all`).
 - **✕** removes the student, with their quiz answers and first bloods (the other ranks do not move). The nickname is free again.
 
 **Lab progress:** per question, how many students cleared it; open a row for the names of those who solved each part.

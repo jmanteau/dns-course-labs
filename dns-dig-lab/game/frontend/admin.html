@@ -58,7 +58,7 @@
       <label class="switch"><input type="checkbox" id="actAdvanced"> <span><b>Advanced missions</b>: for those who solved 80% of the missions</span> <em id="actAdvancedState"></em></label>
       <label class="switch"><input type="checkbox" id="actAdvAll"> <span><b>Advanced for everyone</b>: skip the 80% rule</span> <em id="actAdvAllState"></em></label>
       <label class="switch"><input type="checkbox" id="actExam"> <span><b>Exam</b>: replaces the missions; students answer on their own, without feedback</span> <em id="actExamState"></em></label>
-      <p><button id="examMarks" class="ghost" title="The exam graded now: one row per student, the answer and the mark of each question">Exam marks (CSV)</button></p>
+      <p><button id="examMarks" class="ghost" title="The exam graded now: one row per student, the answer and the mark of each question">Exam marks (CSV)</button> <button id="examGrade" class="ghost" title="Grade the exam question by question">Grade exam</button></p>
     </section>
 
 
@@ -85,6 +85,7 @@
     <section class="card wide">
       <h2>Students</h2>
       <p class="sub">🔑 has a PIN (can come back with the same nickname). Advanced: reached by the 80% rule, or opened by you.</p>
+      <p><button class="ghost small" id="defaultPin" title="Students who chose a PIN keep theirs">PIN 1111 for every student without one</button></p>
       <div class="table-wrap"><table class="students" id="students"></table></div>
     </section>
 
@@ -92,6 +93,18 @@
       <h2>Lab progress</h2>
       <p class="sub">Students who cleared each question. Open a row for the names per part.</p>
       <div id="lab" class="lab"></div>
+    </section>
+
+    <section class="card wide" id="examGradingSection" style="display:none">
+      <h2>Exam grading</h2>
+      <p class="sub">Grade question by question. Auto-graded answers are pre-filled. Override any mark.</p>
+      <div class="exam-grade-controls">
+        <select id="examQuestion" aria-label="Question"></select>
+        <span id="examQuestionInfo" class="sub"></span>
+      </div>
+      <div id="examGradeKey" class="exam-key"></div>
+      <div class="table-wrap"><table class="students" id="examGradeTable"></table></div>
+      <p><button id="examSaveAll" class="ghost">Save all marks</button> <span id="examSaveStatus" class="sub"></span></p>
     </section>
   </div>
 </main>

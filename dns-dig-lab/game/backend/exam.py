@@ -16,6 +16,7 @@ whether it is right.
 """
 import json
 import os
+import re
 
 import quiz
 
@@ -65,6 +66,20 @@ def mark(q, value, cache=None):
         return None, None
     given = quiz.credit(q, value, cache)
     return given, round(given * q.get("points", 1), 2)
+
+
+def keyword_hints(q, value):
+    """For open questions with a keywords list, return which keywords the answer matches."""
+    keywords = q.get("keywords")
+    if not keywords or not value:
+        return None
+    matched, missed = [], []
+    for kw in keywords:
+        if re.search(kw["term"], str(value), re.IGNORECASE):
+            matched.append(kw["label"])
+        else:
+            missed.append(kw["label"])
+    return {"matched": matched, "missed": missed}
 
 
 def check(spec):

@@ -289,6 +289,87 @@ $("lab").addEventListener("toggle", (ev) => {
 $("exportCsv").onclick = () => exportOrSay("csv");
 $("exportJson").onclick = () => exportOrSay("json");
 $("resetGo").onclick = reset;
+$("defaultPin").onclick = () => {
+  if (confirm("Give the PIN 1111 to every student of this session who has none? Tell them: they rejoin with their nickname and 1111, and can change it from the game.")) {
+    act("POST", `/admin/session/${session}/default-pin`, { pin: "1111" });
+  }
+};
+
+// ---- exam grading UI ---------------------------------------------------------------
+
+let examGradingData = null;
+
+async function loadExamGrading() {
+  $("err").textContent = "";
+  try {
+    examGradingData = await api("GET", `/admin/session/${session}/exam`);
+  } catch (e) {
+    $("err").textContent = `Load failed: ${e.message}`;
+    return;
+  }
+  const sel = $("examQuestion");
+  sel.innerHTML = examGradingData.questions.map((q) =>
+    `<option value="${q.id}">${q.id} — ${esc(q.text.slice(0, 60))}${q.text.length > 60 ? "…" : ""} (${q.points}pt${q.points > 1 ? "s" : ""})</option>`
+  ).join("");
+  sel.onchange = () => renderExamQuestion(sel.value);
+  $("examGradingSection").style.display = "";
+  $("examSaveAll").onclick = saveAllExamMarks;
+  renderExamQuestion(sel.value);
+  $("examGradingSection").scrollIntoView({ behavior: "smooth" });
+}
+
+function renderExamQuestion(qid) {
+  const q = examGradingData.questions.find((x) => x.id === qid);
+  if (!q) return;
+  $("examQuestionInfo").textContent = `${q.type} · ${q.points} pt${q.points > 1 ? "s" : ""} · ${q.section}`;
+  $("examGradeKey").innerHTML = `<details><summary>Answer key</summary><p>${md(q.explain || "—")}</p></details>`;
+  const tbl = $("examGradeTable");
+  const hasHints = examGradingData.players.some((p) => p.answers[qid]?.hints);
+  const rows = examGradingData.players.map((p) => {
+    const a = p.answers[qid] || {};
+    const val = a.value != null ? (Array.isArray(a.value) ? a.value.map((i) => q.options?.[i] ?? i).join(", ") : String(a.value)) : "";
+    const autoIcon = a.credit === 1 ? "✓" : a.credit === 0 ? "✗" : a.credit != null ? `~${Math.round(a.credit * 100)}%` : "—";
+    const autoClass = a.credit === 1 ? "ok" : a.credit === 0 ? "ko" : "";
+    const markVal = a.mark != null ? a.mark : "";
+    const manual = a.manual ? " (manual)" : "";
+    let hintsHtml = "";
+    if (a.hints) {
+      const tags = a.hints.matched.map((l) => `<span class="tag ok">${esc(l)}</span>`)
+        .concat(a.hints.missed.map((l) => `<span class="tag ko">${esc(l)}</span>`));
+      hintsHtml = `<td>${tags.join(" ")}</td>`;
+    } else if (hasHints) {
+      hintsHtml = "<td></td>";
+    }
+    return `<tr>
+      <td>${esc(p.nick)}</td>
+      <td class="answer-cell" title="${esc(val)}">${md(val.length > 120 ? val.slice(0, 120) + "…" : val) || "<em>—</em>"}</td>
+      <td class="${autoClass}">${autoIcon}</td>
+      ${hintsHtml}
+      <td><input type="number" min="0" max="${q.points}" step="0.5" value="${markVal}" class="mark-input" data-nick="${esc(p.nick)}" data-qid="${qid}" data-orig="${markVal}">${manual}</td>
+    </tr>`;
+  });
+  tbl.innerHTML = `<tr><th>Student</th><th>Answer</th><th>Auto</th>${hasHints ? "<th>Keywords</th>" : ""}<th>Mark /${q.points}</th></tr>` + rows.join("");
+  $("examSaveStatus").textContent = "";
+}
+
+async function saveAllExamMarks() {
+  const inputs = [...$("examGradeTable").querySelectorAll(".mark-input")];
+  const changed = inputs.filter((i) => i.value !== "" && i.value !== i.dataset.orig);
+  if (!changed.length) { $("examSaveStatus").textContent = "No changes."; return; }
+  $("examSaveAll").disabled = true;
+  $("examSaveStatus").textContent = "Saving…";
+  let saved = 0, failed = 0;
+  for (const i of changed) {
+    try {
+      await api("POST", `/admin/session/${session}/exam/mark`, { qid: i.dataset.qid, nick: i.dataset.nick, mark: Number(i.value) });
+      i.dataset.orig = i.value;
+      saved++;
+    } catch (e) { failed++; }
+  }
+  $("examSaveAll").disabled = false;
+  $("examSaveStatus").textContent = failed ? `${saved} saved, ${failed} failed.` : `${saved} mark${saved > 1 ? "s" : ""} saved.`;
+  if (saved) loadExamGrading();
+}
 
 $("sessionToggle").onclick = () => act("POST", `/admin/session/${session}/status`, { status: board.status === "open" ? "closed" : "open" });
 $("actDig").onchange = (ev) => act("POST", `/admin/session/${session}/activities`, { dig: ev.target.checked });
@@ -296,6 +377,7 @@ $("actAdvanced").onchange = (ev) => act("POST", `/admin/session/${session}/activ
 $("actAdvAll").onchange = (ev) => act("POST", `/admin/session/${session}/activities`, { advancedForAll: ev.target.checked });
 $("actExam").onchange = (ev) => act("POST", `/admin/session/${session}/activities`, { exam: ev.target.checked });
 $("examMarks").onclick = examMarks;
+$("examGrade").onclick = loadExamGrading;
 $("round").onchange = () => renderQuiz();
 $("qNext").onclick = openNext;
 $("qReveal").onclick = () => act("POST", `/admin/quiz/${session}`, { action: "reveal" });
